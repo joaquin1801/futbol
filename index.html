@@ -176,12 +176,15 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 .banner a{color:var(--accent);font-weight:600}
 .ok{color:var(--win);font-weight:700} .pend{color:var(--ink);font-weight:700}
 .err{color:var(--loss)}
-.rate{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:1px solid var(--line)}
-.rate .rv{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-variant-numeric:tabular-nums}
-.rate.unset .rv output{color:var(--muted);font-weight:500}
-.rate.unset input[type=range]{opacity:.5}
-.rate .x{border:0;background:none;color:var(--muted);font-size:16px;line-height:1;padding:4px 6px}
-.rate.me{background:var(--surface-2);border-radius:10px;padding:8px 10px;border-top:0}
+.rate{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:3px 0;min-width:0}
+.rate .who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;min-width:0}
+.rate .rc{display:inline-flex;align-items:center;gap:2px;flex:none}
+.rate .rc button{border:1px solid var(--line);background:var(--btn);color:var(--ink);border-radius:7px;width:28px;height:30px;font-size:17px;line-height:1;padding:0}
+.rate .rc .out{border:0;background:none;width:32px;font-weight:700;font-variant-numeric:tabular-nums;font-size:15px}
+.rate.unset .out output{color:var(--muted);font-weight:500}
+.rate.me{background:var(--surface-2);border-radius:10px;padding:6px 10px}
+.rgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}
+.rgrid h4{margin:0 0 2px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .slide{display:grid;grid-template-columns:36px 1fr 36px;gap:8px;align-items:center}
 .slide button{border:1px solid var(--line);background:var(--btn);border-radius:8px;height:34px;font-size:18px;line-height:1}
 input[type=range]{width:100%;accent-color:var(--accent);height:28px;margin:0}
@@ -190,7 +193,7 @@ input[type=number]{width:100%;min-width:0;background:var(--surface);color:var(--
 .res li{grid-template-columns:minmax(0,1fr) auto 78px}
 .res li b{text-align:right}
 .res li small{color:var(--muted);font-weight:400}
-.reg{grid-template-columns:80px 1fr 1fr}
+.reg{grid-template-columns:76px repeat(3,1fr)}
 .reg small{grid-column:1/-1;color:var(--muted);overflow-wrap:anywhere}
 .lnk{border:0;background:none;padding:0;font-weight:600;color:var(--accent);text-decoration:underline;text-align:left}
 .reqs{list-style:none;margin:0;padding:0}
@@ -412,6 +415,7 @@ function demoBackend(){
     async tierlists(){ return Object.entries(db.tierlists).map(([uid,t]) => ({uid, ...clone(t)})) },
     async saveTierlist(uid, d){ db.tierlists[uid] = clone(d); save() },
     async votes(mid){ return clone(Object.values(db.votes).filter(v => v.matchId === mid)) },
+    async allVotes(){ return clone(Object.values(db.votes)) },
     async saveVote(mid, uid, d){ db.votes[mid+'__'+uid] = {matchId:mid, uid, ...clone(d)}; save() },
     async mine(uid){ return clone(db.mine[uid] || {}) },
     async saveMine(uid, patch){ const o = db.mine[uid] ||= {}; for(const [k,v] of Object.entries(clone(patch))){ if(k === 'matches') o.matches = {...(o.matches || {}), ...v}; else o[k] = v } save() },
@@ -480,6 +484,7 @@ async function firebaseBackend(cfg, adminEmail){
     async tierlists(){ const s = await F.getDocs(C('tierlists')); return s.docs.map(withId) },
     saveTierlist:(uid, d) => F.setDoc(D('tierlists', uid), {...clone(d), updatedAt:F.serverTimestamp()}),
     async votes(mid){ const s = await F.getDocs(F.query(C('votes'), F.where('matchId','==',mid))); return s.docs.map(d => d.data()) },
+    async allVotes(){ const s = await F.getDocs(C('votes')); return s.docs.map(d => d.data()) },
     saveVote:(mid, uid, d) => F.setDoc(D('votes', mid+'__'+uid), {matchId:mid, uid, ...clone(d), updatedAt:F.serverTimestamp()}),
     async mine(uid){ const s = await F.getDoc(D('mine', uid)); return s.exists() ? s.data() : {} },
     saveMine:(uid, patch) => F.setDoc(D('mine', uid), clone(patch), {merge:true}),
@@ -513,7 +518,7 @@ function matchResults(m, votes, approved){
   for(const v of votes){
     const a = ok.get(v.uid); if(!a || !res(m, a.nick)) continue; let n = 0;
     for(const [p, x] of Object.entries(v.scores || {})){
-      if(p === a.nick || !IS_PLAYER.has(p) || !res(m, p) || !(x >= 1 && x <= 10)) continue;
+      if(!IS_PLAYER.has(p) || !res(m, p) || !(x >= 1 && x <= 10)) continue;
       (acc[p] ||= []).push(x); n++;
     }
     if(n) who.push({a, anon:!!v.anon});
@@ -521,6 +526,19 @@ function matchResults(m, votes, approved){
   const rows = Object.entries(acc).map(([p,l]) => ({p, avg:l.reduce((s,x) => s+x, 0) / l.length, n:l.length})).sort((a,b) => b.avg - a.avg || a.p.localeCompare(b.p));
   if(rows.length >= 2){ const hi = rows[0].avg, lo = rows[rows.length-1].avg; if(hi > lo) rows.forEach(r => { r.best = r.avg === hi; r.worst = r.avg === lo }) }
   return {rows, who};
+}
+
+/* Notas que me ponen los demás (sin la propia), por partido y en total. */
+function receivedBy(nick, votes, approved){
+  const ok = new Map(approved.map(a => [a.uid, a])), byDay = {}, all = [];
+  for(const v of votes){
+    const a = ok.get(v.uid), x = v.scores?.[nick]; if(!a || a.nick === nick || !(x >= 1 && x <= 10)) continue;
+    const m = M.find(q => q.d === v.matchId); if(!m || !res(m, a.nick) || !res(m, nick)) continue;
+    (byDay[v.matchId] ||= []).push(x); all.push(x);
+  }
+  const av = l => l.reduce((s,x) => s+x, 0) / l.length, out = {};
+  for(const d in byDay) out[d] = {avg:av(byDay[d]), n:byDay[d].length};
+  return {byDay:out, avg:all.length ? av(all) : null, n:all.length};
 }
 
 /* ---------- datos remotos con caché corta ---------- */
@@ -549,16 +567,14 @@ const fail = (o, e) => { console.error(e); o.msg = errText(e); o.err = true };
 const RS = {sh:{step:.5, d:() => SH.scores}};
 const qz = (v, st) => Math.min(10, Math.max(1, Math.round(v/st)*st));
 function rateRow(scope, k, html, aria, v, cls = ''){
-  const st = RS[scope].step, kk = esc(k);
-  return `<div class="rate ${v == null ? 'unset' : ''} ${cls}" data-scope="${scope}" data-k="${kk}">
-    <div class="row between"><span class="who">${html}</span><span class="rv"><output>${v == null ? '—' : num(v)}</output><button class="x" data-act="rclear" data-scope="${scope}" data-k="${kk}" aria-label="Quitar puntaje de ${esc(aria)}">✕</button></span></div>
-    <div class="slide"><button data-act="rstep" data-scope="${scope}" data-k="${kk}" data-v="-1" aria-label="Bajar puntaje de ${esc(aria)}">−</button><input type="range" class="rs" data-scope="${scope}" data-k="${kk}" min="1" max="10" step="${st}" value="${v ?? 6}" aria-label="Puntaje de ${esc(aria)}"><button data-act="rstep" data-scope="${scope}" data-k="${kk}" data-v="1" aria-label="Subir puntaje de ${esc(aria)}">+</button></div></div>`;
+  const kk = esc(k), a = esc(aria);
+  return `<div class="rate ${v == null ? 'unset' : ''} ${cls}" data-scope="${scope}" data-k="${kk}"><span class="who">${html}</span><span class="rc"><button data-act="rstep" data-scope="${scope}" data-k="${kk}" data-v="-1" aria-label="Bajar puntaje de ${a}">−</button><button class="out" data-act="rclear" data-scope="${scope}" data-k="${kk}" aria-label="Quitar puntaje de ${a}"><output>${v == null ? '—' : num(v)}</output></button><button data-act="rstep" data-scope="${scope}" data-k="${kk}" data-v="1" aria-label="Subir puntaje de ${a}">+</button></span></div>`;
 }
 function setRate(scope, k, v){
   const R = RS[scope], d = R.d();
   if(v == null) delete d[k]; else d[k] = qz(v, R.step);
   const row = [...document.querySelectorAll(`.rate[data-scope="${scope}"]`)].find(r => r.dataset.k === k);
-  if(row){ row.classList.toggle('unset', d[k] == null); row.querySelector('output').textContent = d[k] == null ? '—' : num(d[k]); row.querySelector('input').value = d[k] ?? 6 }
+  if(row){ row.classList.toggle('unset', d[k] == null); row.querySelector('output').textContent = d[k] == null ? '—' : num(d[k]) }
   const o = scope === 'sh' ? SH : TL; o.dirty = true; o.msg = '';
   const m = document.getElementById(scope+'msg'); if(m) m.textContent = '';
 }
@@ -582,6 +598,7 @@ function resultsHTML(m, votes, ap){
   if(!R.rows.length) return `<p class="note">Todavía nadie calificó este partido.</p>`;
   return `<ul class="list res">${R.rows.map(r => `<li><span>${cap(r.p)}</span><span class="tag">${r.best ? '★ Mejor' : r.worst ? '▼ Peor' : ''}</span><b>${num(r.avg.toFixed(1))} <small>${r.n} ${r.n === 1 ? 'voto' : 'votos'}</small></b></li>`).join('')}</ul>${votersLine(R.who)}`;
 }
+const received = d => { const u = AUTH.user, me = nickOf(); if(!u || !me) return null; const v = data('votes:'+d, () => B.votes(d)), ap = data('approved', () => B.approved()); if(!v || !ap) return null; return receivedBy(me, v, ap).byDay[d] || null };
 function formHTML(m, votes, mine){
   const me = nickOf();
   if(!B || !AUTH.ready) return '';
@@ -591,13 +608,13 @@ function formHTML(m, votes, mine){
   if(votes === null || mine === null) return `<p class="note err">No se pudieron cargar tus datos.</p><button class="btn sm" data-act="reload">Reintentar</button>`;
   if(!SH.init) return `<p class="note">Cargando tus datos…</p>`;
   const mates = [...new Set([...m.A, ...m.B])].filter(x => IS_PLAYER.has(x) && x !== me).sort();
-  return `<h3>Calificá a los demás</h3>
-    <p class="note">De 1 a 10, de a 0,5. Lo que dejes en «—» no cuenta. Nadie se califica a sí mismo acá.</p>
+  return `<h3>Calificá el partido</h3>
+    <p class="note">De 1 a 10. Tocá el número para borrarlo; lo que quede en «—» no cuenta.</p>
     ${anonSwitch('sh', SH.anon)}
-    <div>${mates.map(p => rateRow('sh', p, cap(p) + ` <span class="note">${m.A.has(me) === m.A.has(p) ? 'compañero' : 'rival'}</span>`, p, SH.scores[p])).join('')}</div>
+    <div class="rgrid"><div><h4>Mi equipo</h4>${rateRow('sh', '*', cap(me) + ' (yo)', 'mi nota', SH.scores['*'], 'me')}${mates.filter(p => m.A.has(me) === m.A.has(p)).map(p => rateRow('sh', p, cap(p), p, SH.scores[p])).join('')}</div><div><h4>Rivales</h4>${mates.filter(p => m.A.has(me) !== m.A.has(p)).map(p => rateRow('sh', p, cap(p), p, SH.scores[p])).join('')}</div></div>
+    ${(() => { const r = received(m.d); return r ? `<p class="note">Los demás te pusieron <b>${num(r.avg.toFixed(1))}</b> (${r.n} ${r.n === 1 ? 'voto' : 'votos'}).</p>` : '' })()}
     <h3>Mi registro privado</h3>
-    <p class="note">Solo lo ves vos y no cuenta para el grupo.</p>
-    ${rateRow('sh', '*', 'Mi nota', 'mi nota', SH.scores['*'], 'me')}
+    <p class="note">Tus goles y tu comentario son solo para vos: nadie más los ve.</p>
     <div class="row"><label class="field">Mis goles<input type="number" id="goals" min="0" max="30" inputmode="numeric" value="${esc(SH.goals)}"></label><label class="field">Comentario<input type="text" id="note" maxlength="200" value="${esc(SH.note)}"></label></div>
     <div class="row"><button class="btn primary" data-act="savesh" ${SH.saving ? 'disabled' : ''}>${SH.saving ? 'Guardando…' : 'Guardar'}</button><span class="msg ${SH.err ? 'err' : ''}" id="shmsg" role="status">${esc(SH.msg)}</span></div>`;
 }
@@ -608,7 +625,7 @@ function renderSheet(){
   const mine = signed ? data('mine:'+AUTH.user.uid, () => B.mine(AUTH.user.uid)) : undefined;
   if(signed && !SH.init && votes && mine){
     const my = votes.find(v => v.uid === AUTH.user.uid), rec = mine.matches?.[m.d];
-    SH.scores = {...(my?.scores || {})}; if(rec?.self != null) SH.scores['*'] = rec.self;
+    SH.scores = {...(my?.scores || {})}; const own = SH.scores[me]; delete SH.scores[me]; if(own != null) SH.scores['*'] = own; else if(rec?.self != null) SH.scores['*'] = rec.self;
     SH.anon = my ? !!my.anon : true; SH.goals = rec?.goals ?? ''; SH.note = rec?.note || ''; SH.init = true;
   }
   const body = document.getElementById('sheetBody'), y = body.scrollTop;
@@ -643,14 +660,18 @@ function adminHTML(c){
     <details id="aplist" ${od('aplist')}><summary>Cuentas aprobadas (${ap.length})</summary>${ap.length ? `<ul class="reqs">${ap.map(app).join('')}</ul>` : `<p class="note">Todavía no hay cuentas aprobadas.</p>`}</details></section>`;
 }
 function registroHTML(u){
-  const mine = data('mine:'+u.uid, () => B.mine(u.uid));
-  if(mine === undefined) return loadingCard('Mi registro');
-  if(mine === null) return errorCard('Mi registro');
-  const rows = Object.entries(mine.matches || {}).map(([d,r]) => ({d, i:M.findIndex(m => m.d === d), ...r})).filter(r => r.i >= 0 && (r.self != null || r.goals != null || r.note)).sort((a,b) => b.d.localeCompare(a.d));
+  const mine = data('mine:'+u.uid, () => B.mine(u.uid)), me = nickOf();
+  const allv = data('votes:all', () => B.allVotes()), ap = data('approved', () => B.approved());
+  if(mine === undefined || allv === undefined || ap === undefined) return loadingCard('Mi registro');
+  if(mine === null || allv === null || ap === null) return errorCard('Mi registro');
+  const rc = me ? receivedBy(me, allv, ap) : {byDay:{}, avg:null, n:0};
+  const days = new Set([...Object.keys(mine.matches || {}), ...Object.keys(rc.byDay)]);
+  const rows = [...days].map(d => ({d, i:M.findIndex(m => m.d === d), ...(mine.matches?.[d] || {}), got:rc.byDay[d]})).filter(r => r.i >= 0 && (r.self != null || r.goals != null || r.note || r.got)).sort((a,b) => b.d.localeCompare(a.d));
   const notes = rows.filter(r => r.self != null), goals = rows.reduce((s,r) => s + (r.goals || 0), 0);
-  return `<section class="card"><h2>Mi registro</h2><p class="note">Solo lo ves vos.</p>
-    ${rows.length ? `<div class="tiles" style="grid-template-columns:repeat(3,1fr)"><div><b>${rows.length}</b><span>partidos</span></div><div><b>${goals}</b><span>goles</span></div><div><b>${notes.length ? num((notes.reduce((s,r) => s + r.self, 0) / notes.length).toFixed(1)) : '–'}</b><span>nota media</span></div></div>
-    <div>${rows.slice(0,10).map(r => `<div class="reg"><button class="lnk" data-act="match" data-v="${r.i}">${fecha(r.d)}</button><span>nota <b>${r.self != null ? num(r.self) : '–'}</b></span><span>goles <b>${r.goals ?? '–'}</b></span>${r.note ? `<small>${esc(r.note)}</small>` : ''}</div>`).join('')}</div>${rows.length > 10 ? `<p class="note">Se muestran los últimos 10.</p>` : ''}`
+  const f1 = v => num(v.toFixed(1));
+  return `<section class="card"><h2>Mi registro</h2>
+    ${rows.length ? `<div class="tiles" style="grid-template-columns:repeat(2,1fr)"><div><b>${rows.length}</b><span>partidos</span></div><div><b>${goals}</b><span>goles</span></div><div><b>${notes.length ? f1(notes.reduce((s,r) => s + r.self, 0) / notes.length) : '–'}</b><span>mi nota (la que me pongo)</span></div><div><b>${rc.avg != null ? f1(rc.avg) : '–'}</b><span>me ponen los demás${rc.n ? ` (${rc.n})` : ''}</span></div></div>
+    <div>${rows.slice(0,10).map(r => `<div class="reg"><button class="lnk" data-act="match" data-v="${r.i}">${fecha(r.d)}</button><span>yo <b>${r.self != null ? num(r.self) : '–'}</b></span><span>demás <b>${r.got ? f1(r.got.avg) : '–'}</b></span><span>goles <b>${r.goals ?? '–'}</b></span>${r.note ? `<small>${esc(r.note)}</small>` : ''}</div>`).join('')}</div>${rows.length > 10 ? `<p class="note">Se muestran los últimos 10.</p>` : ''}`
     : `<p class="note">Todavía no anotaste nada.</p>`}
     ${mine.tierSelf != null ? `<p class="note">Tu puntaje propio en la tierlist: <b>${num(mine.tierSelf)}</b>.</p>` : ''}</section>`;
 }
@@ -721,6 +742,7 @@ const ACTS = {
     const u = AUTH.user, p = AUTH.profile; if(!u || !p || !SH || SH.saving) return;
     const m = M[SH.i], scores = {};
     for(const [k,v] of Object.entries(SH.scores)) if(k !== '*' && IS_PLAYER.has(k) && k !== p.nick && res(m,k)) scores[k] = v;
+    if(SH.scores['*'] != null && res(m, p.nick)) scores[p.nick] = SH.scores['*'];
     SH.saving = true; SH.msg = ''; SH.err = false; renderSheet();
     try{
       await B.saveVote(m.d, u.uid, {anon:SH.anon, scores});
