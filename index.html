@@ -116,6 +116,13 @@ select,input[type=date],input[type=text],input[type=search],input[type=number]{w
 .list li{display:grid;grid-template-columns:minmax(0,1fr) 46px 56px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
 .list li b{text-align:right}
 .list li small{color:var(--muted);text-align:right}
+details.fold{margin:10px 0}
+details.fold>summary{display:flex;align-items:center;gap:8px;list-style:none;padding:8px 0;color:var(--ink);font-family:var(--display);font-size:22px;font-weight:700}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary::before{content:"›";display:inline-block;width:18px;font-size:26px;line-height:1;transition:transform .15s;color:var(--accent)}
+details.fold[open]>summary::before{transform:rotate(90deg)}
+.fold .tools{display:flex;justify-content:flex-end;margin:0 0 8px}
+.chips.sm{gap:4px}.chips.sm .chip{padding:3px 9px;font-size:13px}
 details summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--accent);padding:6px 0}
 
 .split{display:flex;gap:2px;height:14px;border-radius:4px;overflow:hidden}
@@ -130,6 +137,7 @@ details summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--accent
 .tier>b{font:700 28px/1.1 var(--display);text-align:center}
 .tier>div{display:flex;flex-wrap:wrap;gap:6px}
 .tier .chip{background:var(--surface-2);border-color:transparent}
+.tier .chip .nb{display:inline-block;min-width:22px;text-align:center;font-weight:800;font-size:15px;line-height:1;padding:2px 3px;margin:0 2px;border-radius:6px;background:rgba(248,242,230,.22)}
 .tier .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .tier .chip.mine:not([aria-pressed="true"]){border-color:var(--accent)}
 .up{color:var(--win)} .down{color:var(--loss)}
@@ -513,10 +521,10 @@ function communityTiers(tl, approved, only){
   return {out, voters};
 }
 /* Además: quien vota tiene que haber jugado ese partido, y a quien califica también. */
-function matchResults(m, votes, approved){
+function matchResults(m, votes, approved, only){
   const ok = new Map(approved.map(a => [a.uid, a])), acc = {}, who = [];
   for(const v of votes){
-    const a = ok.get(v.uid); if(!a || !res(m, a.nick)) continue; let n = 0;
+    const a = ok.get(v.uid); if(!a || !res(m, a.nick) || (only && !only.has(a.uid))) continue; let n = 0;
     for(const [p, x] of Object.entries(v.scores || {})){
       if(!IS_PLAYER.has(p) || !res(m, p) || !(x >= 1 && x <= 10)) continue;
       (acc[p] ||= []).push(x); n++;
@@ -544,7 +552,7 @@ function receivedBy(nick, votes, approved){
 /* ---------- datos remotos con caché corta ---------- */
 let B = null, SH = null;
 const AUTH = {ready:false, user:null, profile:null, error:''};
-const TL = {init:false, scores:{}, anon:true, q:'', msg:'', err:false, dirty:false, saving:false};
+const TL = {init:false, scores:{}, anon:false, q:'', msg:'', err:false, dirty:false, saving:false};
 const CACHE = {}, BUSY = {};
 function cached(key, load, ttl = 45000){
   const c = CACHE[key];
@@ -582,21 +590,24 @@ const anonSwitch = (scope, anon) => `<button class="vsw" role="switch" aria-chec
 
 /* ---------- partido: resultados del grupo + calificar ---------- */
 function openMatch(i){
-  SH = {i, scores:{}, anon:true, goals:'', note:'', msg:'', err:false, dirty:false, saving:false, init:false};
+  SH = {i, vsel:[], scores:{}, anon:false, goals:'', note:'', msg:'', err:false, dirty:false, saving:false, init:false};
   sheet.hidden = false; renderSheet(); sheet.querySelector('button')?.focus();
 }
 function votersLine(who){
   if(!who.length) return '';
-  const named = who.filter(w => !w.anon), anon = who.length - named.length;
-  return `<p class="note">${who.length} ${who.length === 1 ? 'persona calificó' : 'personas calificaron'}${anon ? ` (${anon} ${anon === 1 ? 'anónima' : 'anónimas'})` : ''}.</p>${named.length ? `<div class="people">${named.map(w => person(w.a)).join('')}</div>` : ''}`;
+  const anons = who.filter(w => w.anon).sort((a,b) => a.a.uid.localeCompare(b.a.uid)), named = who.filter(w => !w.anon);
+  const sel = new Set((SH.vsel || []).filter(uid => who.some(w => w.a.uid === uid))), adm = !!AUTH.user?.admin;
+  const chip = (w, label) => `<button class="chip" data-act="mvoter" data-v="${esc(w.a.uid)}" aria-pressed="${sel.has(w.a.uid)}">${label}</button>`;
+  return `<div class="chips sm"><button class="chip" data-act="mvall" aria-pressed="${!sel.size}">Todos</button>${named.map(w => chip(w, (safeUrl(w.a.photo) ? avatar(w.a) : '') + cap(w.a.nick))).join('')}${anons.map((w,i) => chip(w, `anonimo_${i+1}${adm ? ` (${cap(w.a.nick)})` : ''}`)).join('')}</div><p class="note">${sel.size ? 'Solo con lo que votaron los elegidos.' : `${who.length} ${who.length === 1 ? 'persona calificó' : 'personas calificaron'}. Elegí nombres para ver solo sus votos.`}</p>`;
 }
 function resultsHTML(m, votes, ap){
   if(!B) return `<p class="note">Conectando…</p>`;
   if(votes === undefined || ap === undefined) return `<p class="note">Cargando calificaciones…</p>`;
   if(votes === null || ap === null) return `<p class="note err">No se pudieron cargar las calificaciones.</p><button class="btn sm" data-act="reload">Reintentar</button>`;
-  const R = matchResults(m, votes, ap);
-  if(!R.rows.length) return `<p class="note">Todavía nadie calificó este partido.</p>`;
-  return `<ul class="list res">${R.rows.map(r => `<li><span>${cap(r.p)}</span><span class="tag">${r.best ? '★ Mejor' : r.worst ? '▼ Peor' : ''}</span><b>${num(r.avg.toFixed(1))} <small>${r.n} ${r.n === 1 ? 'voto' : 'votos'}</small></b></li>`).join('')}</ul>${votersLine(R.who)}`;
+  const R0 = matchResults(m, votes, ap);
+  if(!R0.rows.length) return `<p class="note">Todavía nadie calificó este partido.</p>`;
+  const sel = new Set((SH?.vsel || []).filter(uid => R0.who.some(w => w.a.uid === uid))), R = sel.size ? matchResults(m, votes, ap, sel) : R0;
+  return votersLine(R0.who) + `<ul class="list res">${R.rows.map(r => `<li><span>${cap(r.p)}</span><span class="tag">${r.best ? '★ Mejor' : r.worst ? '▼ Peor' : ''}</span><b>${num(r.avg.toFixed(1))} <small>${r.n} ${r.n === 1 ? 'voto' : 'votos'}</small></b></li>`).join('')}</ul>`;
 }
 const received = d => { const u = AUTH.user, me = nickOf(); if(!u || !me) return null; const v = data('votes:'+d, () => B.votes(d)), ap = data('approved', () => B.approved()); if(!v || !ap) return null; return receivedBy(me, v, ap).byDay[d] || null };
 function formHTML(m, votes, mine){
@@ -626,7 +637,7 @@ function renderSheet(){
   if(signed && !SH.init && votes && mine){
     const my = votes.find(v => v.uid === AUTH.user.uid), rec = mine.matches?.[m.d];
     SH.scores = {...(my?.scores || {})}; const own = SH.scores[me]; delete SH.scores[me]; if(own != null) SH.scores['*'] = own; else if(rec?.self != null) SH.scores['*'] = rec.self;
-    SH.anon = my ? !!my.anon : true; SH.goals = rec?.goals ?? ''; SH.note = rec?.note || ''; SH.init = true;
+    SH.anon = my ? !!my.anon : false; SH.goals = rec?.goals ?? ''; SH.note = rec?.note || ''; SH.init = true;
   }
   const body = document.getElementById('sheetBody'), y = body.scrollTop;
   body.innerHTML = scoreboard(m, current() === 'jugador' ? S.jugador.p : null)
@@ -868,11 +879,10 @@ function boardInner(id){
   const bd = BOARDS[id], sc = bd.scores(), st = TB[id] ||= {sel:null}, me = bd.me();
   const by = {}, none = [];
   for(const p of PLAYERS){ const v = sc[p]; if(v == null) none.push(p); else (by[bandOf(v)] ||= []).push(p) }
-  const chip = p => `<button class="chip${p === me ? ' mine' : ''}" data-act="tbsel" data-board="${id}" data-pid="${esc(p)}" data-v="${esc(p)}" aria-pressed="${st.sel === p}">${cap(p)}${sc[p] != null ? `<small>${num(sc[p])}</small>` : ''}</button>`;
+  const chip = p => `<button class="chip${p === me ? ' mine' : ''}" data-act="tbsel" data-board="${id}" data-pid="${esc(p)}" data-v="${esc(p)}" aria-pressed="${st.sel === p}">${st.sel === p && bd.fine && sc[p] != null ? `<span class="nb" data-act="tbnudge" data-board="${id}" data-v="-0.25" aria-label="Bajar 0,25">−</span>` : ''}${cap(p)}${sc[p] != null ? `<small>${num(sc[p])}</small>` : ''}${st.sel === p && bd.fine && sc[p] != null ? `<span class="nb" data-act="tbnudge" data-board="${id}" data-v="0.25" aria-label="Subir 0,25">+</span>` : ''}</button>`;
   const row = (b, label, list) => `<div class="tier drop${st.sel != null ? ' target' : ''}" data-act="tbdrop" data-board="${id}" data-band="${b}" data-v="${b}"><b>${label}</b><div>${list.map(chip).join('')}</div></div>`;
   const sel = st.sel, v = sel != null ? sc[sel] : null;
-  const bar = sel == null ? `<p class="note">Arrastrá un nombre a otra tier. También podés tocarlo y después tocar la tier.</p>`
-    : `<div class="tbbar"><b>${cap(sel)}</b><span>${v != null ? num(v) : 'sin puntuar'}</span>${bd.fine && v != null ? `<button class="btn sm" data-act="tbnudge" data-board="${id}" data-v="-0.25">−0,25</button><button class="btn sm" data-act="tbnudge" data-board="${id}" data-v="0.25">+0,25</button>` : ''}${v != null ? `<button class="btn sm" data-act="tbdrop" data-board="${id}" data-v="none">Sacar</button>` : ''}<button class="btn sm" data-act="tbsel" data-board="${id}" data-v="${esc(sel)}">Listo</button></div>`;
+  const bar = `<p class="note">Arrastrá los nombres hacia los puntajes. O podés tocar una vez el nombre y otra vez el puntaje que quieras ponerle.</p>` + (sel == null ? '' : `<div class="tbbar"><b>${cap(sel)}</b><span>${v != null ? num(v) : 'sin puntuar'}</span>${v != null ? `<button class="btn sm" data-act="tbdrop" data-board="${id}" data-v="none">Sacar</button>` : ''}<button class="btn sm" data-act="tbsel" data-board="${id}" data-v="${esc(sel)}">Listo</button></div>`);
   return bar + row('none', '–', none.sort()) + BANDS.map(b => row(b, num(b), (by[b] || []).sort((a,c) => sc[c] - sc[a] || a.localeCompare(c)))).join('');
 }
 function renderBoard(id){
@@ -898,10 +908,11 @@ let noClickUntil = 0;
     const g = d.el.cloneNode(true); g.className = 'chip ghost'; g.removeAttribute('data-act'); g.style.width = r.width + 'px'; document.body.appendChild(g); d.ghost = g;
     d.el.classList.add('dragging'); document.body.classList.add('dragging-now'); move(d.x, d.y); raf = requestAnimationFrame(loop);
   }
-  function move(x, y){ last = {x, y}; if(d.ghost) d.ghost.style.transform = `translate(${x - d.dx}px,${y - d.dy}px)` }
+  function move(x, y){ last = {x, y}; if(d && Math.hypot(x - d.x, y - d.y) > 6) d.moved = true; if(d.ghost) d.ghost.style.transform = `translate(${x - d.dx}px,${y - d.dy}px)` }
   function end(drop){
     if(!d) return; clearTimeout(d.timer); cancelAnimationFrame(raf);
-    if(d.on){
+    if(d.on && !d.moved){ d.ghost?.remove(); d.el.classList.remove('dragging'); document.body.classList.remove('dragging-now'); document.querySelectorAll('.drop.over').forEach(x => x.classList.remove('over')) }
+    else if(d.on){
       const t = drop ? over() : null;
       d.ghost?.remove(); d.el.classList.remove('dragging'); document.body.classList.remove('dragging-now');
       document.querySelectorAll('.drop.over').forEach(x => x.classList.remove('over'));
@@ -911,9 +922,10 @@ let noClickUntil = 0;
     d = null;
   }
   document.addEventListener('pointerdown', e => {
+    if(e.target.closest('.nb')) return;
     const c = e.target.closest('.tb .chip[data-pid]'); if(!c || (e.pointerType === 'mouse' && e.button !== 0)) return;
     d = {el:c, id:c.dataset.board, pid:c.dataset.pid, x:e.clientX, y:e.clientY, type:e.pointerType, on:false};
-    if(e.pointerType !== 'mouse') d.timer = setTimeout(begin, 230);
+    if(e.pointerType !== 'mouse') d.timer = setTimeout(begin, 85);
   });
   document.addEventListener('pointermove', e => {
     if(!d) return;
@@ -933,7 +945,7 @@ Object.assign(ACTS, {
 });
 
 /* ---------- Mi tierlist (calco de la oficial, con los nombres arrastrables) ---------- */
-BOARDS.tl = {scores:() => TL.scores, fine:false, me:() => nickOf(), dirty:() => { TL.dirty = true; TL.msg = '' },
+BOARDS.tl = {scores:() => TL.scores, fine:true, me:() => nickOf(), dirty:() => { TL.dirty = true; TL.msg = '' },
   after:() => { const m = document.getElementById('tlmsg'); if(m){ m.classList.remove('err'); m.textContent = `Puntuaste a ${Object.keys(TL.scores).filter(k => k !== nickOf()).length}` } }};
 function miaHTML(){
   const head = '<h2>Mi tierlist</h2>', u = AUTH.user, p = AUTH.profile;
@@ -946,7 +958,7 @@ function miaHTML(){
   if(!TL.init){
     const my = tls.find(t => t.uid === u.uid);
     TL.scores = {...(my?.scores || {})}; if(mine.tierSelf != null) TL.scores[p.nick] = mine.tierSelf;
-    TL.anon = my ? !!my.anon : true; TL.init = true; TL.dirty = false; TB.tl = {sel:null};
+    TL.anon = my ? !!my.anon : false; TL.init = true; TL.dirty = false; TB.tl = {sel:null};
   }
   const n = Object.keys(TL.scores).filter(k => k !== p.nick).length;
   return `<section class="card">${head}
@@ -963,21 +975,24 @@ function comunidadHTML(){
   if(tl === undefined || ap === undefined) return loadingCard(T);
   if(tl === null || ap === null) return errorCard(T);
   const everyone = communityTiers(tl, ap), named = everyone.voters.filter(v => !v.anon);
-  const sel = new Set(S.tiers.vsel.filter(uid => named.some(v => v.a.uid === uid)));
+  const anons = everyone.voters.filter(v => v.anon).sort((a,b) => a.a.uid.localeCompare(b.a.uid));
+  const sel = new Set(S.tiers.vsel.filter(uid => everyone.voters.some(v => v.a.uid === uid)));
   const {out, voters} = sel.size ? communityTiers(tl, ap, sel) : everyone;
   const names = Object.keys(out);
   if(!everyone.voters.length) return `<section class="card"><h2>${T}</h2><p class="note">Todavía no hay votos.</p>${AUTH.user ? '' : `<a class="btn primary" href="#cuenta" style="text-align:center;text-decoration:none">Ingresar para votar</a>`}</section>`;
   const bands = {};
   names.sort((a,b) => out[b].v - out[a].v || a.localeCompare(b)).forEach(p => (bands[Math.floor(out[p].v*2)/2] ||= []).push(p));
   const anon = everyone.voters.length - named.length;
-  return `<section class="card"><h2>${T}</h2><div>${Object.keys(bands).sort((a,b) => b-a).map(k => `<div class="tier"><b>${num(k)}</b><div>${bands[k].map(p => `<button class="chip" data-act="open" data-v="${esc(p)}" title="${out[p].n} ${out[p].n === 1 ? 'voto' : 'votos'}">${cap(p)}<small>${num(out[p].v)}</small></button>`).join('')}</div></div>`).join('')}</div></section>
-    <section class="card"><div class="row between"><h3>Votaron</h3><span class="tag">${sel.size ? `${sel.size} elegidos` : 'todos'}</span></div>
-    <div class="chips"><button class="chip" data-act="vall" aria-pressed="${!sel.size}">Todos</button>${named.map(v => `<button class="chip" data-act="voter" data-v="${esc(v.a.uid)}" aria-pressed="${sel.has(v.a.uid)}">${safeUrl(v.a.photo) ? avatar(v.a) : ''}${cap(v.a.nick)}</button>`).join('')}</div>
-    <p class="note">${sel.size ? `Promedio solo con lo que votaron los elegidos.` : `Promedio de ${voters.length} ${voters.length === 1 ? 'votante' : 'votantes'}${anon ? `, ${anon} ${anon === 1 ? 'anónimo' : 'anónimos'}` : ''}. Elegí nombres para ver solo sus votos.`}</p></section>`;
+  return `<section class="card"><div class="row between"><h3>Votaron</h3><span class="tag">${sel.size ? `${sel.size} elegidos` : 'todos'}</span></div>
+    <div class="chips sm"><button class="chip" data-act="vall" aria-pressed="${!sel.size}">Todos</button>${named.map(v => `<button class="chip" data-act="voter" data-v="${esc(v.a.uid)}" aria-pressed="${sel.has(v.a.uid)}">${safeUrl(v.a.photo) ? avatar(v.a) : ''}${cap(v.a.nick)}</button>`).join('')}${anons.map((v,i) => `<button class="chip" data-act="voter" data-v="${esc(v.a.uid)}" aria-pressed="${sel.has(v.a.uid)}">anonimo_${i+1}${AUTH.user?.admin ? ` (${cap(v.a.nick)})` : ''}</button>`).join('')}</div>
+    <p class="note">${sel.size ? `Promedio solo con lo que votaron los elegidos.` : `Promedio de ${voters.length} ${voters.length === 1 ? 'votante' : 'votantes'}${anon ? `, ${anon} ${anon === 1 ? 'anónimo' : 'anónimos'}` : ''}. Elegí nombres para ver solo sus votos.`}</p></section>
+      <section class="card"><h2>${T}</h2><div>${Object.keys(bands).sort((a,b) => b-a).map(k => `<div class="tier"><b>${num(k)}</b><div>${bands[k].map(p => `<button class="chip" data-act="open" data-v="${esc(p)}" title="${out[p].n} ${out[p].n === 1 ? 'voto' : 'votos'}">${cap(p)}<small>${num(out[p].v)}</small></button>`).join('')}</div></div>`).join('')}</div></section>`;
 }
 Object.assign(ACTS, {
   voter(v){ const a = S.tiers.vsel, i = a.indexOf(v); if(i >= 0) a.splice(i, 1); else a.push(v) },
-  vall(){ S.tiers.vsel = [] }
+  vall(){ S.tiers.vsel = [] },
+  mvoter(v){ const a = SH.vsel ||= [], i = a.indexOf(v); if(i >= 0) a.splice(i, 1); else a.push(v) },
+  mvall(){ SH.vsel = [] }
 });
 
 /* ---------- tierlist oficial: versiones guardadas por mes ---------- */
@@ -1090,10 +1105,9 @@ const VIEWS = {
     return head + `<section class="card"><div class="row between"><h2>${cap(s.p)}</h2><span class="tag">Tier ${TIER[s.p] != null ? num(TIER[s.p]) : '–'}</span></div>
       <div class="tiles"><div><b>${t.PJ}</b><span>jugados</span></div><div><b>${t.G}</b><span>ganados</span></div><div><b>${t.E}</b><span>empates</span></div><div><b>${t.P}</b><span>perdidos</span></div><div><b>${pct(t.G,t.G+t.P)}</b><span>winrate</span></div></div>
       <p class="note">Asistencia en el período: ${pct(t.PJ, ms.length)} (${t.PJ} de ${ms.length}). ${ab === 0 ? 'Jugó el último partido.' : ab === null ? 'Todavía no jugó.' : `Hace ${ab} ${ab===1?'partido':'partidos'} que no juega.`}</p></section>
-    <div class="row between"><h2>Partido a partido</h2>${vsw}</div>
-    ${det ? matches() : cal}
-    <div class="row between"><h2>Compañeros y rivales</h2>${stepper('Mínimo', s.min)}</div>
-    ${block('Con quién gana más', rel.ganaCon)}${block('Con quién pierde más', rel.pierdeCon)}${block('A quién le gana más', rel.leGana)}${block('Contra quién pierde más', rel.pierdeContra)}`;
+    <details class="fold" id="jcal" ${od('jcal')}><summary>Calendario</summary><div class="tools">${vsw}</div>${det ? matches() : cal}</details>
+    <details class="fold" id="jrel" ${od('jrel')}><summary>Compañeros y rivales</summary><div class="tools">${stepper('Mínimo', s.min)}</div>
+    ${block('Con quién gana más', rel.ganaCon)}${block('Con quién pierde más', rel.pierdeCon)}${block('A quién le gana más', rel.leGana)}${block('Contra quién pierde más', rel.pierdeContra)}</details>`;
   },
 
   versus(){
@@ -1122,8 +1136,7 @@ const VIEWS = {
     if(s.mode === 'oficial'){
       const cur = SNAPS[SNAPS.length-1], prev = SNAPS[SNAPS.length-2], bands = {};
       Object.entries(TIER).sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0])).forEach(([p,v]) => (bands[Math.floor(v*2)/2] ||= []).push([p,v]));
-      return tabs + `<section class="card"><div class="row between"><h2>Tierlist oficial</h2><span class="tag">${mesLabel(cur.d)}</span></div><p class="note">La tierlist oficial cambia en función del winrate de cada jugador en sus últimos partidos.</p><div>${Object.keys(bands).sort((a,b) => b-a).map(k => `<div class="tier"><b>${num(k)}</b><div>${bands[k].map(([p,v]) => { const old = prev?.scores[p]; const d = old == null || old === v ? '' : v > old ? '<span class="up" aria-label="subió">▲</span>' : '<span class="down" aria-label="bajó">▼</span>'; return `<button class="chip" data-act="open" data-v="${esc(p)}">${cap(p)}<small>${num(v)}</small> ${d}</button>` }).join('')}</div></div>`).join('')}</div>
-      ${prev ? `<p class="note">▲▼ marcan cambios desde la versión de ${mesLabel(prev.d)}.</p>` : ''}</section>` + adminTierHTML();
+      return tabs + `<section class="card"><div class="row between"><h2>Tierlist oficial</h2><span class="tag">${mesLabel(cur.d)}</span></div><p class="note">La tierlist oficial cambia en función del winrate de cada jugador en sus últimos partidos.</p>${prev ? `<p class="note">▲▼ marcan cambios desde la versión de <b>${mesLabel(prev.d).toUpperCase()}</b>.</p>` : ''}<div>${Object.keys(bands).sort((a,b) => b-a).map(k => `<div class="tier"><b>${num(k)}</b><div>${bands[k].map(([p,v]) => { const old = prev?.scores[p]; const d = old == null || old === v ? '' : v > old ? '<span class="up" aria-label="subió">▲</span>' : '<span class="down" aria-label="bajó">▼</span>'; return `<button class="chip" data-act="open" data-v="${esc(p)}">${cap(p)}<small>${num(v)}</small> ${d}</button>` }).join('')}</div></div>`).join('')}</div></section>` + adminTierHTML();
     }
     return tabs + `<section class="card"><h2>Evolución del puntaje</h2><p class="note">Elegí hasta 5 jugadores.</p>
       <div class="chips">${PLAYERS.filter(p => SNAPS.some(x => x.scores[p] != null)).map(p => { const i = s.sel.indexOf(p); return `<button class="chip" data-act="line" data-v="${esc(p)}" aria-pressed="${i>=0}">${i>=0 ? `<span class="dot" style="background:var(--s${i+1})"></span>` : ''}${cap(p)}</button>` }).join('')}</div></section>
@@ -1155,7 +1168,7 @@ const VIEWS = {
 const scoreOf = p => TIER[p] ?? S.equipos.guests.find(g => g.n === p)?.s ?? 0;
 function pool(){
   const s = S.equipos, recent = M.slice(-20);
-  const all = [...s.guests.map(g => g.n), ...PLAYERS.slice().sort((a,b) => tally(recent,b).PJ - tally(recent,a).PJ || a.localeCompare(b))];
+  const all = [...s.guests.map(g => g.n), ...PLAYERS].sort((a,b) => a.localeCompare(b, 'es'));
   const q = s.q.trim().toLowerCase();
   return all.filter(p => !q || p.toLowerCase().includes(q)).map(p => `<button class="chip" data-act="pick" data-v="${esc(p)}" aria-pressed="${s.sel.includes(p)}">${cap(p)}<small>${num(scoreOf(p))}</small></button>`).join('') || `<span class="note">No hay nadie con ese nombre. Agregalo como invitado.</span>`;
 }
