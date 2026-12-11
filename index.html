@@ -1,0 +1,1339 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#153322"><title>CAF WEB</title><style>body{margin:0}[hidden]{display:none!important}</style><script src="config.js"></script></head><body><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light}
+/* Layout: encabezado "cancha", una columna angosta, navegación fija abajo para usar con el pulgar */
+:root{
+  --bg:#f3ead8; --surface:#f8f2e6; --surface-2:#efe5cf; --ink:#1c2820; --muted:#675e4e; --line:rgba(21,51,34,.2);
+  --pitch:#153322; --pitch-2:#1b422c; --chalk:rgba(248,242,230,.2); --on-pitch:#f8f2e6;
+  --accent:#153322; --on-accent:#f8f2e6; --btn:#e8dec9; --bar:#205436; --head:#153322;
+  --hi:#0a8f7a; --mid:#3b5fa8; --lo:#d9482b; --zebra:rgba(117,107,90,.12);
+  --win:#0a8f7a; --loss:#d9482b; --draw:#737d77; --on-mark:#ffffff;
+  --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#f2a600; --s5:#ee7fac;
+  --display:'Barlow Condensed','Arial Narrow',system-ui,sans-serif;
+  --body:'Barlow',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+/* Modo oscuro: mismos colores invertidos, con un crema oscuro (tierra cálida) de fondo. Atributo propio para no chocar con el del visor. */
+:root[data-caf="dark"]{
+  color-scheme:dark;
+  --bg:#2b2720; --surface:#373227; --surface-2:#443d30; --ink:#f3ead8; --muted:#c4baa3; --line:rgba(243,234,216,.22);
+  --pitch:#14291c; --pitch-2:#193423; --chalk:rgba(243,234,216,.14); --on-pitch:#f8f2e6;
+  --accent:#f3ead8; --on-accent:#2b2720; --btn:#4a4333; --bar:#e8dec9; --head:#f3ead8;
+  --win:#17a589; --loss:#e0603a; --draw:#a9b2a8; --on-mark:#0b1c12;
+  --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b;
+  --hi:#17a589; --mid:#6f8fe0; --lo:#e0603a; --zebra:rgba(243,234,216,.06);
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.4 var(--body);padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+.wrap{max-width:640px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.pitch{color:var(--on-pitch);margin-top:calc(-1 * env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px);
+  background:repeating-linear-gradient(90deg,var(--pitch) 0 48px,var(--pitch-2) 48px 96px);position:relative;overflow:hidden}
+.pitch::after{content:"";position:absolute;right:-46px;top:50%;width:130px;height:130px;margin-top:-65px;border:2px solid var(--chalk);border-radius:50%}
+.pitch .wrap{padding-block:14px 12px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;position:relative;z-index:1}
+.ttl{min-width:0}
+.sw{display:inline-flex;align-items:center;gap:8px;background:none;border:0;color:inherit;padding:6px 0;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.tr{display:inline-block;width:42px;height:24px;border-radius:999px;position:relative;transition:background .15s}
+.sw .tr{background:rgba(248,242,230,.22);border:1px solid rgba(248,242,230,.55)}
+.sw .tr::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#f8f2e6;transition:transform .15s}
+.sw[aria-checked="true"] .tr{background:rgba(248,242,230,.5)}
+.sw[aria-checked="true"] .tr::after{transform:translateX(18px)}
+.vsw{display:inline-flex;align-items:center;gap:8px;background:none;border:0;padding:4px 0;font-size:14px;font-weight:600}
+.vsw .tr{background:var(--btn);border:1px solid var(--line)}
+.vsw .tr::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--accent);transition:transform .15s}
+.vsw[aria-checked="true"] .tr::after{transform:translateX(18px)}
+.vsw .on{color:var(--ink)} .vsw .off{color:var(--muted);font-weight:500}
+@media (prefers-reduced-motion:reduce){.tr,.tr::after{transition:none!important}}
+.pitch h1{font:700 30px/1 var(--display);margin:0;text-transform:uppercase;letter-spacing:.03em}
+.pitch p{margin:2px 0 0;font-size:13px;opacity:.85}
+
+main{display:flex;flex-direction:column;gap:14px;padding-block:14px 20px}
+h2{font:700 22px/1.1 var(--display);margin:0;color:var(--head);text-transform:uppercase;letter-spacing:.02em;text-wrap:balance}
+h3{font:600 17px/1.2 var(--display);margin:0;text-transform:uppercase;letter-spacing:.04em;color:var(--bar)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card.dark{background:var(--pitch);border-color:var(--pitch);color:#f8f2e6}
+.card.dark h3,.card.dark .tag,.card.dark .guest{color:rgba(248,242,230,.7)}
+.rank tr.z{background:var(--zebra)}
+.t-hi{--c:var(--hi)} .t-mid{--c:var(--mid)} .t-lo{--c:var(--lo)}
+.note{color:var(--muted);font-size:13px;margin:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.between{justify-content:space-between}
+
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--btn);border-radius:999px;padding:7px 12px;font-size:14px;font-weight:500;line-height:1.1}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.chip small{opacity:.75;margin-left:3px;font-variant-numeric:tabular-nums}
+.field{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);flex:1;min-width:0}
+select,input[type=date],input[type=text],input[type=search],input[type=number]{width:100%;min-width:0;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-size:16px}
+.stepper{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow:hidden}
+.stepper button{border:0;background:var(--surface-2);width:38px;height:36px;font-size:20px;line-height:1}
+.stepper output{min-width:38px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.btn{border:1px solid var(--line);background:var(--btn);border-radius:10px;padding:10px 14px;font-weight:600}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn:disabled{opacity:.45;cursor:default}
+
+.score{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:start}
+.score .num{font:700 44px/1 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
+.score ul{list-style:none;margin:0;padding:0;min-width:0;overflow-wrap:anywhere}
+.score ul:last-child{text-align:right}
+.score li.guest{color:var(--muted)}
+.score li.me{font-weight:700}
+.tag{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+
+.rank{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.rank th{font-size:12px;color:var(--muted);font-weight:600;text-align:right;padding:0 4px 6px}
+.rank th:nth-child(2){text-align:left}
+.rank td{padding:8px 4px;border-top:1px solid var(--line);text-align:right}
+.rank td.pos{color:var(--muted);width:24px;text-align:left;padding-left:8px;box-shadow:inset 3px 0 0 var(--c,transparent)}
+.rank td.name{text-align:left;width:100%}
+.rank td.pct{font-weight:700}
+.pill{display:inline-block;min-width:48px;text-align:center;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--c) 22%,transparent);border:1px solid color-mix(in srgb,var(--c) 55%,transparent)}
+.rank button{border:0;background:none;padding:0;font-weight:600;text-align:left;display:block;width:100%}
+.bar{height:4px;background:var(--surface-2);border-radius:2px;margin-top:4px}
+.bar i{display:block;height:100%;background:var(--c,var(--bar));border-radius:0 2px 2px 0}
+
+.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;text-align:center}
+.tiles div{background:var(--surface-2);border-radius:8px;padding:8px 2px}
+.tiles b{display:block;font:700 26px/1 var(--display);font-variant-numeric:tabular-nums}
+.tiles span{font-size:12px;color:var(--muted)}
+
+.months{display:flex;flex-direction:column;gap:6px}
+.month{display:grid;grid-template-columns:48px 1fr;gap:6px;align-items:start}
+.month>span{font-size:12px;color:var(--muted);padding-top:6px;white-space:nowrap}
+.month>div{display:flex;flex-wrap:wrap;gap:3px}
+.sq{width:26px;height:26px;border-radius:5px;border:0;padding:0;font-size:12px;font-weight:700;color:var(--on-mark);display:inline-grid;place-items:center;line-height:1}
+.sq.G{background:var(--win)} .sq.P{background:var(--loss)} .sq.E{background:var(--draw)}
+.sq.no{background:transparent;border:1px solid var(--line)}
+.sq.round{border-radius:50%}
+.sq.A{background:var(--s1)} .sq.B{background:var(--s2)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend .sq{width:18px;height:18px;font-size:10px;font-style:normal}
+
+.list{list-style:none;margin:0;padding:0}
+.list li{display:grid;grid-template-columns:minmax(0,1fr) 46px 56px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.list li b{text-align:right}
+.list li small{color:var(--muted);text-align:right}
+details summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--accent);padding:6px 0}
+
+.split{display:flex;gap:2px;height:14px;border-radius:4px;overflow:hidden}
+.split i{display:block;height:100%}
+.h2h{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:8px;font-variant-numeric:tabular-nums}
+.h2h b{font:700 40px/1 var(--display);display:block}
+.h2h>div:last-child{text-align:right}
+.h2h>div:nth-child(2){text-align:center;color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:5px}
+
+.tier{display:grid;grid-template-columns:44px 1fr;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.tier>b{font:700 28px/1.1 var(--display);text-align:center}
+.tier>div{display:flex;flex-wrap:wrap;gap:6px}
+.tier .chip{background:var(--surface-2);border-color:transparent}
+.tier .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.tier .chip.mine:not([aria-pressed="true"]){border-color:var(--accent)}
+.up{color:var(--win)} .down{color:var(--loss)}
+
+.chartbox{position:relative;touch-action:pan-y}
+.chartbox svg{display:block;width:100%;height:auto;overflow:visible}
+.tip{position:absolute;top:0;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:13px;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.18);font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+.scroll table{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll th,.scroll td{padding:5px 8px;border-top:1px solid var(--line);text-align:right}
+.scroll th:first-child,.scroll td:first-child{text-align:left;position:sticky;left:0;background:var(--surface)}
+
+#result{scroll-margin-bottom:84px}
+.teams{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.team{border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.team.claro{background:#f8f2e6;color:#1c2820}
+.team.oscuro{background:#1c2820;color:#f8f2e6}
+.team button{display:flex;justify-content:space-between;gap:6px;border:0;background:rgba(127,140,132,.16);border-radius:6px;padding:8px;color:inherit;text-align:left;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.team .total{display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 8px;margin-top:auto;font:700 20px/1.1 var(--display);padding:6px 8px 0;text-transform:uppercase}
+.actions{position:sticky;bottom:calc(60px + env(safe-area-inset-bottom,0px));background:var(--surface);padding-block:8px;border-top:1px solid var(--line)}
+
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--pitch);z-index:5;
+  padding:4px env(safe-area-inset-right,0px) calc(4px + env(safe-area-inset-bottom,0px)) env(safe-area-inset-left,0px)}
+nav div{display:grid;grid-template-columns:repeat(6,1fr);max-width:640px;margin:0 auto}
+nav a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;text-decoration:none;color:rgba(248,242,230,.62);font-size:11px;font-weight:600}
+nav a:focus-visible{outline-color:#f8f2e6}
+nav a[aria-current="page"]{color:#f8f2e6}
+nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center}
+.sheet>div{background:var(--surface);width:100%;max-width:640px;max-height:85%;overflow:auto;border-radius:16px 16px 0 0;
+  padding:16px max(16px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:12px}
+.btn.sm{padding:7px 11px;font-size:14px;align-self:flex-start}
+.card.dark .btn{background:rgba(248,242,230,.14);border-color:rgba(248,242,230,.4);color:#f8f2e6}
+.av{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--btn);border:1px solid var(--line);font-size:11px;font-weight:700;overflow:hidden;position:relative;flex:none}
+.av.lg{width:48px;height:48px;font-size:16px}
+.av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.who{display:inline-flex;align-items:center;gap:8px;min-width:0}
+.people{display:flex;flex-wrap:wrap;gap:6px 14px}
+.chip:disabled{opacity:.4;text-decoration:line-through;cursor:default}
+.chip.mine{border-color:var(--accent)}
+.banner{background:var(--surface-2);border:1px dashed var(--line);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--muted)}
+.banner b{color:var(--ink)}
+.banner a{color:var(--accent);font-weight:600}
+.ok{color:var(--win);font-weight:700} .pend{color:var(--ink);font-weight:700}
+.err{color:var(--loss)}
+.rate{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:1px solid var(--line)}
+.rate .rv{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-variant-numeric:tabular-nums}
+.rate.unset .rv output{color:var(--muted);font-weight:500}
+.rate.unset input[type=range]{opacity:.5}
+.rate .x{border:0;background:none;color:var(--muted);font-size:16px;line-height:1;padding:4px 6px}
+.rate.me{background:var(--surface-2);border-radius:10px;padding:8px 10px;border-top:0}
+.slide{display:grid;grid-template-columns:36px 1fr 36px;gap:8px;align-items:center}
+.slide button{border:1px solid var(--line);background:var(--btn);border-radius:8px;height:34px;font-size:18px;line-height:1}
+input[type=range]{width:100%;accent-color:var(--accent);height:28px;margin:0}
+input[type=number]{width:100%;min-width:0;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-size:16px}
+.res li,.reg{display:grid;gap:8px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.res li{grid-template-columns:minmax(0,1fr) auto 78px}
+.res li b{text-align:right}
+.res li small{color:var(--muted);font-weight:400}
+.reg{grid-template-columns:80px 1fr 1fr}
+.reg small{grid-column:1/-1;color:var(--muted);overflow-wrap:anywhere}
+.lnk{border:0;background:none;padding:0;font-weight:600;color:var(--accent);text-decoration:underline;text-align:left}
+.reqs{list-style:none;margin:0;padding:0}
+.req{display:flex;flex-direction:column;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.req small{color:var(--muted);overflow-wrap:anywhere}
+.badge{position:absolute;top:0;left:calc(50% + 6px);min-width:16px;height:16px;border-radius:8px;background:var(--loss);color:#fff;font-size:10px;line-height:16px;text-align:center;padding:0 4px;font-weight:700}
+nav a{position:relative}
+.steps{margin:0;padding-left:20px;color:var(--muted);font-size:14px;display:flex;flex-direction:column;gap:2px}
+.msg{font-size:13px;color:var(--muted)}
+
+.tb{display:flex;flex-direction:column;-webkit-user-select:none;user-select:none}
+.tb .chip{-webkit-touch-callout:none;touch-action:manipulation;cursor:grab}
+.tb .chip.dragging{opacity:.3}
+.tb .drop{min-height:44px;border-radius:8px}
+.tb .drop.over{background:var(--surface-2);outline:2px dashed var(--accent);outline-offset:-2px}
+.tb .drop.target{cursor:pointer}
+.tbbar{position:sticky;top:0;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px}
+.tbbar span{color:var(--muted);font-variant-numeric:tabular-nums;margin-right:auto}
+.chip.ghost{position:fixed;left:0;top:0;z-index:50;pointer-events:none;background:var(--accent);color:var(--on-accent);border-color:var(--accent);box-shadow:0 6px 18px rgba(0,0,0,.28)}
+body.dragging-now{cursor:grabbing}
+.chip .av{width:20px;height:20px;font-size:9px;margin-right:6px;vertical-align:-5px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.xl{width:100%;border-collapse:collapse;font-size:13px}
+.xl th{text-align:left;font-size:12px;color:var(--muted);padding:0 6px 6px}
+.xl td{padding:7px 6px;border-top:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+.xl tr.z{background:var(--zebra)}
+.xl tr.sel{outline:2px solid var(--accent);outline-offset:-2px}
+.xl td.sc{white-space:nowrap;text-align:right}
+.xl td:first-child,.xl th:first-child{white-space:nowrap}
+.xl tbody tr{cursor:pointer}
+</style>
+
+<header class="pitch"><div class="wrap"><div class="ttl"><h1>CAF WEB</h1><p id="sub"></p></div>
+  <button class="sw" id="themeSw" role="switch" aria-checked="false" aria-label="Modo oscuro"><span>Oscuro</span><i class="tr"></i></button></div></header>
+<main class="wrap" id="view"></main>
+<nav aria-label="Secciones"><div>
+  <a href="#tabla"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Tabla</a>
+  <a href="#jugador"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-5 8-5s6.5 1 8 5"/></svg>Jugador</a>
+  <a href="#versus"><svg viewBox="0 0 24 24"><path d="M7 4 3 8l4 4M3 8h12M17 12l4 4-4 4M21 16H9"/></svg>Versus</a>
+  <a href="#tiers"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Tiers</a>
+  <a href="#equipos"><svg viewBox="0 0 24 24"><path d="M8 4 3 7l2 4 2-1v10h10V10l2 1 2-4-5-3c-1 2-7 2-8 0z"/></svg>Equipos</a>
+  <a href="#cuenta"><svg viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6z"/><path d="m9 12 2 2 4-4"/></svg>Cuenta<b class="badge" id="badge" hidden></b></a>
+</div></nav>
+<div class="sheet" id="sheet" hidden><div role="dialog" aria-modal="true" aria-label="Detalle del partido" id="sheetBody"></div></div>
+
+<script>
+const DATA = {"matches": [{"d": "2025-01-13", "a": ["joaco", "colo", "matu", "toto", "dylan"], "b": ["alex", "jey", "cris", "joe", "gusti"], "ga": 16, "gb": 14}, {"d": "2025-01-20", "a": ["joaco", "alex", "cris", "matu", "toto"], "b": ["eze", "sego", "joe", "dylan", "gere"], "ga": 12, "gb": 9}, {"d": "2025-01-24", "a": ["joaco", "eze", "kraj", "toto", "gusti/colo"], "b": ["nacho", "raso", "juani", "jero", "tino"], "ga": 14, "gb": 12}, {"d": "2025-01-27", "a": ["matu", "kraj", "bawul", "jey", "sego"], "b": ["joaco", "raso", "juani", "toto", "alex"], "ga": 12, "gb": 11}, {"d": "2025-01-31", "a": ["nico", "raso", "joe", "nachito", "gere"], "b": ["joaco", "bauti", "gusti", "dylan", "matu"], "ga": 12, "gb": 5}, {"d": "2025-02-03", "a": ["joaco", "alex", "jey", "toto", "bauti"], "b": ["nico", "raso", "gonza", "matu", "juani"], "ga": 14, "gb": 12}, {"d": "2025-02-05", "a": ["bawul", "dylan", "juani", "toto", "bauti"], "b": ["joe", "kraj", "nachote", "matu", "joaco"], "ga": 14, "gb": 13}, {"d": "2025-02-07", "a": ["nico", "joaco", "nachote", "toto", "nachito"], "b": ["colo", "nacho", "perez", "zaka", "juani"], "ga": 12, "gb": 6}, {"d": "2025-02-10", "a": ["nico", "joe", "dylan", "toto", "colo"], "b": ["joaco", "nachito", "matu", "raso", "cris"], "ga": 16, "gb": 11}, {"d": "2025-02-17", "a": ["nico", "colo", "sego", "dylan", "matu"], "b": ["joaco", "kraj", "bawul", "beni", "toto"], "ga": 11, "gb": 8}, {"d": "2025-02-21", "a": ["joaco", "bawul", "kraj", "nachito", "matu"], "b": ["colo", "raso", "dylan", "juani", "toto"], "ga": 8, "gb": 5}, {"d": "2025-02-24", "a": ["colo", "nacho", "dylan", "joe", "matu"], "b": ["joaco", "sego", "beni", "toto", "gere"], "ga": 12, "gb": 8}, {"d": "2025-02-28", "a": ["raso", "flaco", "juani", "matu", "toto"], "b": ["joaco", "sego", "beni", "nachito", "dylan"], "ga": 8, "gb": 7}, {"d": "2025-03-04", "a": ["eze", "bawul", "kraj", "miki", "sego"], "b": ["joaco", "alex", "jey", "toto", "matu"], "ga": 14, "gb": 7}, {"d": "2025-03-07", "a": ["toto", "raso", "lucho", "juani", "matu"], "b": ["joaco", "gere", "joe", "dylan", "beni"], "ga": 12, "gb": 12}, {"d": "2025-03-10", "a": ["joaco", "gusti", "colo", "beni", "matu"], "b": ["jey", "alex", "cris", "sego", "bauti"], "ga": 10, "gb": 7}, {"d": "2025-03-28", "a": ["joaco", "juani", "eze", "toto", "matu"], "b": ["perez", "lucho", "dylan", "sego", "joe"], "ga": 11, "gb": 10}, {"d": "2025-04-01", "a": ["toto", "eze", "joaco", "matu", "nachito"], "b": ["colo", "gere", "joe", "dylan", "alex"], "ga": 11, "gb": 10}, {"d": "2025-04-11", "a": ["toto", "bawul", "kraj", "matu", "juani"], "b": ["nico", "joaco", "eze", "gere", "gusti"], "ga": 10, "gb": 6}, {"d": "2025-04-15", "a": ["toto", "colo", "dylan", "joe", "alex"], "b": ["nico", "joaco", "eze", "matu", "gere"], "ga": 13, "gb": 10}, {"d": "2025-04-18", "a": ["joaco", "toto", "raso", "flaco", "lucho"], "b": ["eze", "sego", "matu", "bauti", "juani"], "ga": 13, "gb": 10}, {"d": "2025-04-22", "a": ["eze", "matu", "lucho", "bauti", "alex"], "b": ["toto", "joaco", "nachote", "nachito", "juani"], "ga": 13, "gb": 7}, {"d": "2025-04-25", "a": ["matu", "flaco", "raso", "perez", "sego"], "b": ["toto", "joaco", "kraj", "juani", "beni"], "ga": 13, "gb": 10}, {"d": "2025-04-29", "a": ["matu", "joaco", "joe", "dylan", "gusti"], "b": ["jero", "bauti", "toto", "juani", "nachito"], "ga": 14, "gb": 10}, {"d": "2025-05-02", "a": ["matu", "bawul", "joe", "dylan", "kraj"], "b": ["toto", "joaco", "gusti", "nachote", "raso"], "ga": 11, "gb": 10}, {"d": "2025-05-06", "a": ["toto", "eze", "bawul", "bauti", "joe"], "b": ["joaco", "matu", "dylan", "alex", "kraj"], "ga": 11, "gb": 7}, {"d": "2025-05-09", "a": ["toto", "joaco", "eze", "gusti", "sego"], "b": ["zaka", "tino", "raso", "juani", "joe"], "ga": 11, "gb": 10}, {"d": "2025-05-13", "a": ["nachote", "joaco", "joe", "dylan", "matu"], "b": ["zaka", "bauti", "toto", "gusti", "alex"], "ga": 11, "gb": 10}, {"d": "2025-05-20", "a": ["toto", "eze", "joaco", "dylan", "jero"], "b": ["matu", "zaka", "colo", "joe", "bauti"], "ga": 20, "gb": 9}, {"d": "2025-05-23", "a": ["kraj", "gusti", "juani", "beni", "nachito"], "b": ["toto", "joaco", "matu", "raso", "sego"], "ga": 9, "gb": 8}, {"d": "2025-05-27", "a": ["dylan", "joaco", "matu", "alex", "zaka"], "b": ["toto", "eze", "bauti", "lucho", "joe"], "ga": 11, "gb": 9}, {"d": "2025-05-30", "a": ["toto", "nachote", "marcos (nachote)", "raso", "juani"], "b": ["joaco", "matu", "kraj", "nachito", "beni"], "ga": 12, "gb": 8}, {"d": "2025-06-03", "a": ["toto", "nachote", "nico", "flaco", "alex"], "b": ["joaco", "juani", "eze", "meaglia", "perez"], "ga": 12, "gb": 10}, {"d": "2025-06-06", "a": ["toto", "joaco", "eze", "nachito", "beni"], "b": ["raso", "gusti", "matu", "juani", "sego"], "ga": 12, "gb": 10}, {"d": "2025-06-17", "a": ["toto", "joaco", "nico", "alex", "dylan"], "b": ["joe", "kraj", "flaco", "matu", "juani"], "ga": 10, "gb": 7}, {"d": "2025-06-20", "a": ["toto", "joaco", "nico", "meaglia", "nachito"], "b": ["matu", "gusti", "nachote", "jero", "bawul"], "ga": 10, "gb": 8}, {"d": "2025-06-24", "a": ["toto", "nico", "alex", "lucho", "kraj"], "b": ["eze", "joaco", "matu", "bauti", "nachote"], "ga": 10, "gb": 8}, {"d": "2025-06-27", "a": ["toto", "matu", "raso", "nachote", "juani"], "b": ["joaco", "joe", "dylan", "sego", "jero"], "ga": 13, "gb": 9}, {"d": "2025-06-30", "a": ["jey", "toto", "alex", "sego", "juani"], "b": ["nico", "joaco", "matu", "bawul", "gusti"], "ga": 10, "gb": 9}, {"d": "2025-07-07", "a": ["bawul", "kraj", "meaglia", "gusti", "toto"], "b": ["joaco", "matu", "sego", "alex", "juani"], "ga": 10, "gb": 10}, {"d": "2025-07-09", "a": ["toto", "joaco", "lucas (kraj)", "kraj", "zaka"], "b": ["raso", "flaco", "amigo raso 1", "amigo raso 2", "juani"], "ga": 8, "gb": 8}, {"d": "2025-07-18", "a": ["raso", "gonza", "flaco", "lucho", "toto"], "b": ["joaco", "matu", "juani", "luca", "kraj"], "ga": 17, "gb": 9}, {"d": "2025-07-21", "a": ["joaco", "matu", "nachito", "raso", "cris"], "b": ["nachote", "toto", "juani", "zaka", "beni"], "ga": 12, "gb": 8}, {"d": "2025-07-25", "a": ["joaco", "raso", "juani", "gusti", "toto"], "b": ["nico", "bawul", "sego", "beni", "matu"], "ga": 6, "gb": 4}, {"d": "2025-07-28", "a": ["joaco", "raso", "dylan", "nachito", "matu"], "b": ["eze", "nico", "cris", "gusti", "toto"], "ga": 15, "gb": 11}, {"d": "2025-08-01", "a": ["nico", "raso", "gusti", "juani", "toto"], "b": ["colo", "joaco", "sego", "nachito", "matu"], "ga": 14, "gb": 4}, {"d": "2025-08-04", "a": ["flaco", "raso", "sego", "gusti", "nachito"], "b": ["joaco", "alex", "meaglia", "beni", "matu"], "ga": 11, "gb": 10}, {"d": "2025-08-08", "a": ["joaco", "sego", "dylan", "joe", "toto"], "b": ["raso", "nachote", "juani", "matu", "jero"], "ga": 9, "gb": 8}, {"d": "2025-08-11", "a": ["matu", "alex", "meaglia", "juani", "perez"], "b": ["joaco", "j. cultura", "toto", "gusti", "kraj"], "ga": 10, "gb": 8}, {"d": "2025-08-15", "a": ["gusti", "bauti", "sego", "joe", "perez"], "b": ["joaco", "lucho", "dylan", "nachito", "matu"], "ga": 11, "gb": 10}, {"d": "2025-08-18", "a": ["cris", "juani", "alex", "meaglia", "kraj"], "b": ["flaco", "raso", "beni", "luca", "matu"], "ga": 10, "gb": 9}, {"d": "2025-08-22", "a": ["joaco", "toto", "nachote", "tincho", "lucho"], "b": ["raso", "sego", "juani", "nachito", "gonza"], "ga": 12, "gb": 7}, {"d": "2025-08-25", "a": ["joaco", "nachito", "markitos (nachi)", "toto", "alex"], "b": ["matu", "cris", "nico", "juani", "beni"], "ga": 4, "gb": 4}, {"d": "2025-08-29", "a": ["toto", "joaco", "raso", "gusti", "perez"], "b": ["matu", "juani", "beni", "lucas (kraj)", "kraj"], "ga": 10, "gb": 6}, {"d": "2025-09-01", "a": ["joaco", "toto", "gusti", "alex", "juani"], "b": ["colo", "matu", "flaco", "nachito", "cris"], "ga": 11, "gb": 6}, {"d": "2025-09-05", "a": ["toto", "meaglia", "luca", "kraj", "gonza"], "b": ["matu", "joaco", "beni", "raso", "nachote"], "ga": 17, "gb": 14}, {"d": "2025-09-08", "a": ["matu", "colo", "alex", "gusti", "beni"], "b": ["toto", "j. cultura", "joaco", "juani", "eze"], "ga": 14, "gb": 13}, {"d": "2025-09-12", "a": ["toto", "lucho", "bawul", "kraj", "nachito"], "b": ["matu", "joaco", "luca", "beni", "juani"], "ga": 12, "gb": 11}, {"d": "2025-09-15", "a": ["flaco", "eze", "cris", "dylan", "gusti"], "b": ["bawul", "joaco", "alex", "joe", "matu"], "ga": 11, "gb": 10}, {"d": "2025-09-19", "a": ["eze", "nico", "juani", "lucho", "matu"], "b": ["joaco", "kraj", "nachote", "nachito", "toto"], "ga": 10, "gb": 7}, {"d": "2025-09-22", "a": ["toto", "juani", "gusti", "alex", "raso"], "b": ["matu", "joaco", "nachito", "luca", "colo"], "ga": 10, "gb": 6}, {"d": "2025-09-26", "a": ["joaco", "eze", "matu", "nachote", "nachito"], "b": ["kraj", "raso", "gusti", "toto", "jero"], "ga": 10, "gb": 6}, {"d": "2025-09-29", "a": ["joaco", "eze", "juani", "gusti", "toto"], "b": ["raso", "luca", "perez", "cris", "matu"], "ga": 13, "gb": 11}, {"d": "2025-10-03", "a": ["joaco", "raso", "cordoba", "toto", "matu"], "b": ["luca", "dylan", "joe", "nachito", "gonza"], "ga": 10, "gb": 10}, {"d": "2025-10-10", "a": ["luca", "sandi", "pablo", "nachito", "juani"], "b": ["matu", "joaco", "toto", "lucho", "flaco"], "ga": 13, "gb": 10}, {"d": "2025-10-13", "a": ["colo", "nachote", "toto", "alex", "bawul"], "b": ["joaco", "raso", "kraj", "juani", "luca"], "ga": 11, "gb": 8}, {"d": "2025-10-17", "a": ["joaco", "sandi", "luca", "lucho", "toto"], "b": ["raso", "gonza", "junior", "matu", "gusti"], "ga": 12, "gb": 9}, {"d": "2025-10-20", "a": ["matu", "toto", "joaco", "bawul", "colo"], "b": ["juani", "kraj", "raso", "luca", "perez"], "ga": 12, "gb": 10}, {"d": "2025-10-24", "a": ["juani", "colo", "nacho", "meaglia", "toto", "kraj"], "b": ["lucho", "matu", "joaco", "maquina", "gonza", "flaco"], "ga": 11, "gb": 6}, {"d": "2025-10-31", "a": ["joaco", "kraj", "toto", "eze", "zaka"], "b": ["matu", "meaglia", "juani", "raso", "beni"], "ga": 13, "gb": 11}, {"d": "2025-11-07", "a": ["flaco", "luca", "maquina", "toto", "matu"], "b": ["joaco", "juani", "kraj", "dylan", "gere"], "ga": 14, "gb": 10}, {"d": "2025-11-10", "a": ["joaco", "toto", "sandi", "luca", "raso"], "b": ["matu", "eze", "alex", "bawul", "beni"], "ga": 14, "gb": 8}, {"d": "2025-11-14", "a": ["joaco", "luca", "pablo", "juani", "lucho"], "b": ["kraj", "sandi", "maquina", "matu", "nachote"], "ga": 9, "gb": 8}, {"d": "2025-11-17", "a": ["joaco", "nico", "raso", "toto", "matu"], "b": ["alex", "jey", "gusti", "luca", "juani"], "ga": 5, "gb": 5}, {"d": "2025-11-21", "a": ["eze", "toto", "luca", "kraj", "perez"], "b": ["joaco", "matu", "maquina", "licha", "juani"], "ga": 9, "gb": 5}, {"d": "2025-11-24", "a": ["alex", "raso", "nachito", "beni", "toto"], "b": ["matu", "lucho", "luca", "joaco", "juani"], "ga": 15, "gb": 9}, {"d": "2025-11-28", "a": ["toto", "meaglia", "kraj", "gusti", "nachito"], "b": ["joaco", "matu", "raso", "maquina", "dylan"], "ga": 9, "gb": 9}, {"d": "2025-12-01", "a": ["joaco", "eze", "bawul", "beni", "matu"], "b": ["raso", "alex", "juani", "gusti", "toto"], "ga": 7, "gb": 7}, {"d": "2025-12-05", "a": ["toto", "raso", "beni", "gusti", "dylan"], "b": ["joaco", "matu", "maquina", "pablo", "perez"], "ga": 9, "gb": 9}, {"d": "2025-12-08", "a": ["joaco", "matu", "raso", "kraj", "nachito"], "b": ["flaco", "juani", "beni", "toto", "bawul"], "ga": 9, "gb": 8}, {"d": "2025-12-12", "a": ["raso", "juani", "gusti", "beni", "lucho"], "b": ["joaco", "maquina", "pablo", "dylan", "matu"], "ga": 11, "gb": 8}, {"d": "2025-12-15", "a": ["joaco", "toto", "kraj", "fran (beni)", "beni"], "b": ["alex", "jey", "cris", "matu", "maquina"], "ga": 7, "gb": 7}, {"d": "2025-12-19", "a": ["nico", "joaco", "gusti", "nachito", "dylan"], "b": ["raso", "juani", "luca", "maquina", "matu"], "ga": 11, "gb": 6}, {"d": "2025-12-26", "a": ["joaco", "maquina", "pablo", "kraj", "matu", "beni"], "b": ["bruno (kraj)", "nachito", "marcos (nachi)", "pato (nachi)", "lucas (kraj)"], "ga": 11, "gb": 9}, {"d": "2025-12-29", "a": ["joaco", "nico", "nachito", "juani", "matu"], "b": ["raso", "kraj", "gusti", "beni", "pablo"], "ga": 8, "gb": 8}, {"d": "2026-01-02", "a": ["joaco", "toto", "juani", "pablo", "dylan"], "b": ["raso", "gusti", "perez", "matu", "flaco"], "ga": 8, "gb": 8}, {"d": "2026-01-05", "a": ["nico", "nachote", "maquina", "kraj", "toto"], "b": ["joaco", "bawul", "raso", "juani", "matu"], "ga": 10, "gb": 9}, {"d": "2026-01-10", "a": ["joaco", "nachote", "pablo", "lucho", "matu"], "b": ["kraj", "jona (kraj)", "gusti", "dylan", "perez"], "ga": 14, "gb": 11}, {"d": "2026-01-12", "a": ["joaco", "bawul", "nachote", "matu", "nachito"], "b": ["kraj", "alex", "gusti", "toto", "juani"], "ga": 13, "gb": 11}, {"d": "2026-01-16", "a": ["nico", "joaco", "pablo", "zaka", "matu"], "b": ["raso", "juani", "maquina", "dylan", "toto"], "ga": 13, "gb": 5}, {"d": "2026-01-19", "a": ["joaco", "nachote", "pablo", "beni", "matu"], "b": ["bawul", "juani", "gusti", "toto", "nachito"], "ga": 11, "gb": 10}, {"d": "2026-01-23", "a": ["joaco", "kraj", "pablo", "nachito", "perez"], "b": ["raso", "nachote", "meaglia", "matu", "zaka"], "ga": 15, "gb": 8}, {"d": "2026-01-26", "a": ["joaco", "alex", "jey", "matu", "beni"], "b": ["kraj", "nico", "nachito", "zaka", "nico (zaka)"], "ga": 10, "gb": 9}, {"d": "2026-01-30", "a": ["bawul", "juani", "maquina", "zaka", "lucho"], "b": ["joaco", "nachote", "dylan", "nachito", "matu"], "ga": 15, "gb": 13}, {"d": "2026-02-02", "a": ["colo", "joaco", "alex", "pablo", "gusti"], "b": ["raso", "ulises", "nachote", "juani", "ivan"], "ga": 13, "gb": 10}, {"d": "2026-02-06", "a": ["nico", "flaco", "juani", "maquina", "toto"], "b": ["joaco", "nachote", "ulises", "pablo", "nachito"], "ga": 11, "gb": 10}, {"d": "2026-02-09", "a": ["joaco", "bawul", "dylan", "toto", "matu"], "b": ["colo", "kraj", "gusti", "beni", "zaka"], "ga": 7, "gb": 6}, {"d": "2026-02-13", "a": ["joaco", "juani", "sego", "dylan", "matu"], "b": ["raso", "pablo", "nachito", "toto", "zaka"], "ga": 12, "gb": 7}, {"d": "2026-02-16", "a": ["joaco", "matu", "toto", "flaco", "ulises"], "b": ["raso", "pablo", "nachito", "nachote", "juani"], "ga": 8, "gb": 8}, {"d": "2026-02-20", "a": ["nico", "bawul", "joaco", "maquina", "matu"], "b": ["colo", "kraj", "ulises", "juani", "gusti"], "ga": 16, "gb": 8}, {"d": "2026-02-23", "a": ["joaco", "juani", "pablo", "ivan", "toto"], "b": ["bawul", "ulises", "nachito", "beni", "matu"], "ga": 12, "gb": 9}, {"d": "2026-02-27", "a": ["nico", "luca", "pablo", "sandi", "nachito"], "b": ["joaco", "nachote", "ulises", "juani", "matu"], "ga": 11, "gb": 4}, {"d": "2026-03-02", "a": ["raso", "lucho", "toto", "pablo", "maquina"], "b": ["joaco", "matu", "jero", "dylan", "alex"], "ga": 11, "gb": 10}, {"d": "2026-03-06", "a": ["nico", "joaco", "dylan", "juani", "matu"], "b": ["flaco", "nachote", "ulises", "luca", "toto"], "ga": 13, "gb": 11}, {"d": "2026-03-09", "a": ["gusti", "toto", "joaco", "alex", "kraj"], "b": ["matu", "colo", "bawul", "pablo", "nachito"], "ga": 14, "gb": 11}, {"d": "2026-03-13", "a": ["joaco", "luca", "ulises", "pablo", "matu"], "b": ["nachote", "juani", "maquina", "gusti", "ivan"], "ga": 11, "gb": 7}, {"d": "2026-03-16", "a": ["colo", "alex", "gusti", "toto", "matu"], "b": ["joaco", "sego", "juani", "nachito", "dylan"], "ga": 6, "gb": 5}, {"d": "2026-03-21", "a": ["gusti", "toto", "nico", "perez", "nalfonso"], "b": ["joaco", "matu", "nachito", "pablo", "bauti"], "ga": 13, "gb": 10}, {"d": "2026-03-23", "a": ["jero", "raso", "ulises", "kraj", "gusti"], "b": ["matu", "toto", "nico", "alex", "ivan"], "ga": 7, "gb": 6}, {"d": "2026-03-27", "a": ["nico", "joaco", "maquina", "dylan", "nachito"], "b": ["nachote", "luca", "juani", "ulises", "sandi"], "ga": 9, "gb": 6}, {"d": "2026-03-30", "a": ["kraj", "joaco", "sego", "gusti", "matu"], "b": ["eze", "juani", "dylan", "toto", "lucho"], "ga": 12, "gb": 8}, {"d": "2026-04-06", "a": ["joaco", "alex", "gusti", "dylan", "joe"], "b": ["meaglia", "kraj", "matu", "toto", "ivan"], "ga": 10, "gb": 9}, {"d": "2026-04-10", "a": ["joaco", "eze", "luka", "dylan", "maquina"], "b": ["nico", "nachote", "luka", "toto", "matu"], "ga": 11, "gb": 7}, {"d": "2026-04-13", "a": ["eze", "juani", "beni", "toto", "matu"], "b": ["joaco", "sego", "dylan", "joe", "nachito"], "ga": 11, "gb": 10}, {"d": "2026-04-17", "a": ["eze", "juani", "gusti", "sandi", "matu"], "b": ["joaco", "luca", "dylan", "maquina", "toto"], "ga": 10, "gb": 8}, {"d": "2026-04-20", "a": ["eze", "joaco", "dylan", "gusti", "nachito"], "b": ["meaglia", "alex", "juani", "toto", "matu"], "ga": 12, "gb": 8}, {"d": "2026-04-25", "a": ["matu", "alex", "kraj", "nachito", "juani"], "b": ["joaco", "flaco", "toto", "dylan", "maquina"], "ga": 9, "gb": 6}, {"d": "2026-04-27", "a": ["raso", "toto", "eze", "maquina", "gusti"], "b": ["joaco", "kraj", "nachito", "dylan", "beni"], "ga": 12, "gb": 8}, {"d": "2026-04-30", "a": ["eze", "juani", "maquina", "gusti", "nachito"], "b": ["joaco", "kraj", "matu", "toto", "perez"], "ga": 12, "gb": 9}, {"d": "2026-05-02", "a": ["joaco", "nico", "dylan", "nachito", "toto"], "b": ["matu", "bawul", "kraj", "lucho", "juani"], "ga": 10, "gb": 8}, {"d": "2026-05-04", "a": ["raso", "meaglia", "gusti", "alex", "matu"], "b": ["joaco", "eze", "toto", "pablo", "sego"], "ga": 12, "gb": 9}, {"d": "2026-05-11", "a": ["joaco", "juani", "nachito", "toto", "dylan"], "b": ["gusti", "matu", "sego", "kraj", "beni"], "ga": 10, "gb": 9}, {"d": "2026-05-14", "a": ["kraj", "pablo", "nachito", "lucho", "matu"], "b": ["joaco", "juani", "dylan", "maquina", "juli"], "ga": 7, "gb": 6}, {"d": "2026-05-18", "a": ["toto", "joaco", "alex", "gusti", "juani"], "b": ["sego", "matu", "eze", "kraj", "dylan"], "ga": 9, "gb": 9}, {"d": "2026-05-22", "a": ["eze", "flaco", "gusti", "maquina", "juani"], "b": ["joaco", "luca", "pablo", "bawul", "toto"], "ga": 10, "gb": 10}, {"d": "2026-05-25", "a": ["nico", "eze", "joaco", "juani", "sandi"], "b": ["colo", "bawul", "kraj", "luca", "lukaku"], "ga": 11, "gb": 11}, {"d": "2026-05-29", "a": ["kraj", "luca", "juani", "gusti", "matu"], "b": ["nico", "joaco", "dylan", "pablo", "gere"], "ga": 10, "gb": 6}, {"d": "2026-06-01", "a": ["flaco", "colo", "alex", "gusti", "beni"], "b": ["joaco", "kraj", "raso", "juani", "matu"], "ga": 10, "gb": 8}, {"d": "2026-06-05", "a": ["joaco", "matu", "colo", "toto", "eze"], "b": ["ulises", "nachote", "luca", "ivan", "maquina"], "ga": 0, "gb": 0}, {"d": "2026-06-08", "a": ["eze", "matu", "joaco", "kraj", "alex", "toto"], "b": ["luca", "gusti", "colo", "bawul", "juani", "beni"], "ga": 5, "gb": 4}, {"d": "2026-06-12", "a": ["joaco", "meaglia", "luca", "toto", "dylan"], "b": ["colo", "kraj", "matu", "pablo", "maquina"], "ga": 10, "gb": 6}, {"d": "2026-06-19", "a": ["joaco", "matu", "toto", "juani", "pablo"], "b": ["meaglia", "leppez", "nachito", "maquina", "cordoba"], "ga": 11, "gb": 7}, {"d": "2026-06-22", "a": ["matu", "meaglia", "luquita", "kraj", "juani"], "b": ["joaco", "toto", "beni", "eze", "luca"], "ga": 15, "gb": 14}, {"d": "2026-06-26", "a": ["bawul", "joaco", "luca", "juani", "toto"], "b": ["nico", "eze", "meaglia", "matu", "ivan"], "ga": 15, "gb": 13}, {"d": "2026-06-29", "a": ["joaco", "kraj", "alex", "luca", "matu", "sandi"], "b": ["meaglia", "eze", "raso", "juani", "pablo", "beni"], "ga": 8, "gb": 8}, {"d": "2026-07-06", "a": ["flaco", "meaglia", "luca", "pablo", "beni", "matu"], "b": ["joaco", "alex", "dylan", "sandi", "toto", "maquina"], "ga": 11, "gb": 9}, {"d": "2026-07-10", "a": ["bawul", "kraj", "toto", "luquita", "nachito"], "b": ["matu", "joaco", "nico", "dylan", "maquina"], "ga": 7, "gb": 5}, {"d": "2026-07-13", "a": ["meaglia", "nachote", "ulises", "ivan", "nachito", "pablo"], "b": ["joaco", "bauti", "sego", "maquina", "juani", "matu"], "ga": 13, "gb": 10}, {"d": "2026-07-31", "a": ["meaglia", "bawul", "kraj", "joe", "toto"], "b": ["maquina", "amigo maq 1", "amigo maq 2", "dylan", "juani"], "ga": 12, "gb": 10}, {"d": "2026-08-04", "a": ["toto", "alex", "nachote", "nachito", "maquina"], "b": ["meaglia", "dylan", "juani", "pablo", "uriel"], "ga": 11, "gb": 10}, {"d": "2026-08-10", "a": ["joaco", "matu", "toto", "alex", "cris"], "b": ["kraj", "juani", "nachito", "pablo", "maquina"], "ga": 9, "gb": 8}, {"d": "2026-08-24", "a": ["joaco", "bawul", "dylan", "joe", "juli"], "b": ["kraj", "juani", "maquina", "alex", "toto"], "ga": 6, "gb": 6}, {"d": "2026-08-31", "a": ["joaco", "raso", "cris", "dylan", "pablo"], "b": ["eze", "kraj", "juani", "matu", "joe"], "ga": 12, "gb": 10}, {"d": "2026-09-29", "a": ["toto", "colo", "nachote", "uriel", "alex", "jey", "junior"], "b": ["joaco", "juani", "ulises", "bawul", "nico", "dylan", "joe"], "ga": 5, "gb": 4}, {"d": "2026-10-13", "a": ["joaco", "kraj", "dylan", "joe", "gere"], "b": ["eze", "alex", "pablo", "uriel", "perez"], "ga": 12, "gb": 12}, {"d": "2026-11-02", "a": ["joe", "junior", "alex", "juani", "eze", "cris"], "b": ["joaco", "dylan", "kraj", "flaco", "pablo", "nachito"], "ga": 10, "gb": 9}, {"d": "2026-11-20", "a": ["nico", "eze", "maquina", "matu", "joe"], "b": ["joaco", "dylan", "kraj", "pablo", "nachito"], "ga": 12, "gb": 10}, {"d": "2026-11-30", "a": ["colo", "nico", "nachito", "maquina", "cris", "pablo"], "b": ["kraj", "joaco", "jey", "dylan", "joe", "toto"], "ga": 8, "gb": 7}], "players": ["alex", "bauti", "bawul", "beni", "colo", "cordoba", "cris", "dylan", "eze", "flaco", "gere", "gonza", "gusti", "ivan", "jero", "jey", "joaco", "joe", "juani", "juli", "junior", "kraj", "licha", "luca", "lucho", "maquina", "matu", "meaglia", "miki", "nachito", "nacho", "nachote", "nico", "pablo", "perez", "raso", "sandi", "sego", "tino", "toto", "ulises", "uriel", "zaka"], "tier": {"nico": 10.0, "colo": 9.5, "bawul": 9.25, "flaco": 9.25, "kraj": 9.0, "eze": 9.0, "joaco": 8.75, "jey": 8.75, "meaglia": 8.5, "alex": 8.5, "gonza": 8.25, "junior": 8.25, "licha": 8.0, "nachote": 7.75, "ulises": 7.5, "luca": 7.25, "juani": 7.25, "bauti": 7.0, "sego": 6.75, "sandi": 6.75, "gusti": 6.5, "nacho": 6.0, "cordoba": 6.0, "cris": 6.0, "uriel": 6.0, "dylan": 6.0, "maquina": 5.75, "pablo": 5.75, "nachito": 5.75, "beni": 5.75, "toto": 5.5, "perez": 5.5, "lucho": 5.5, "matu": 5.25, "ivan": 5.0, "joe": 5.0, "zaka": 4.75, "tino": 4.5, "jero": 4.5, "juli": 4.25, "miki": 4.0, "gere": 3.5, "raso": 8.75}, "history": {"months": ["2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07"], "scores": {"nico": [10.0, 10.0, 10.0, 10.25, 10.25, 10.25, 10.25, 10.25, 10.0], "colo": [9.0, 9.0, 9.0, 9.5, 9.5, 9.5, 9.5, 9.5, 9.5], "bawul": [9.5, 9.5, 9.5, 9.5, 9.5, 9.5, 9.5, 9.25, 9.25], "flaco": [9.5, 9.5, 9.5, 9.25, 9.25, 9.25, 9.25, 9.25, 9.25], "kraj": [8.5, 8.75, 9.25, 9.0, 9.0, 9.0, 9.0, 9.0, 9.0], "eze": [9.0, 9.0, 9.0, 8.5, 8.5, 8.75, 9.0, 9.0, 9.0], "joaco": [8.5, 8.75, 8.5, 8.75, 8.75, 8.75, 8.75, 8.75, 8.75], "jey": [8.5, 8.5, 8.5, 8.75, 8.75, 8.75, 8.75, 8.75, 8.75], "meaglia": [9.0, 9.0, 9.0, 8.75, 8.75, 8.75, 8.5, 8.5, 8.5], "alex": [8.5, 8.5, 8.5, 8.5, 8.5, 8.5, 8.5, 8.5, 8.5], "gonza": [8.0, 8.25, 8.25, 8.25, 8.25, 8.25, 8.25, 8.25, 8.25], "licha": [8.0, 8.25, 8.25, 8.0, 8.0, 8.0, 8.0, 8.0, 8.0], "nachote": [7.5, 7.5, 8.0, 7.75, 7.75, 7.75, 7.75, 7.75, 7.75], "ulises": [null, null, null, 8.25, 7.5, 7.5, 7.5, 7.5, 7.5], "junior": [7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5], "luca": [7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.25, 7.25, 7.25], "juani": [7.0, 7.25, 7.25, 7.25, 7.25, 7.0, 7.0, 7.25, 7.25], "sego": [7.0, 7.0, 7.0, 7.0, 7.0, 7.0, 7.0, 6.75, 6.75], "bauti": [6.75, 6.75, 6.75, 6.75, 6.75, 6.75, 6.75, 6.75, 6.75], "sandi": [6.5, 6.5, 6.5, 6.5, 6.75, 6.75, 6.75, 6.75, 6.75], "gusti": [6.0, 6.0, 6.25, 5.75, 5.75, 6.0, 6.25, 6.5, 6.5], "pablo": [7.0, 7.0, 7.25, 7.25, 7.25, 7.25, 6.5, 6.0, 6.0], "maquina": [7.0, 6.75, 6.25, 6.25, 6.25, 6.25, 6.25, 6.25, 6.0], "dylan": [6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0], "nacho": [6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0], "cordoba": [6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0], "cris": [6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0], "nachito": [5.5, 6.0, 6.0, 6.0, 6.0, 6.0, 5.75, 5.75, 5.75], "toto": [6.0, 6.0, 5.75, 5.75, 5.75, 5.75, 5.75, 5.75, 5.75], "beni": [5.0, 5.5, 5.75, 5.75, 5.75, 5.75, 5.75, 5.75, 5.75], "perez": [5.5, 5.75, 5.75, 5.75, 5.75, 5.75, 5.75, 5.5, 5.5], "lucho": [5.5, 5.5, 5.5, 5.5, 5.5, 5.5, 5.5, 5.5, 5.5], "matu": [4.5, 4.75, 6.0, 5.5, 5.5, 5.5, 5.5, 5.25, 5.25], "ivan": [null, null, 5.75, 5.75, 5.25, 5.0, 5.0, 5.0, 5.0], "joe": [5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0], "zaka": [5.0, 5.0, 5.0, 4.75, 4.75, 4.75, 4.75, 4.75, 4.75], "tino": [4.5, 4.5, 4.5, 4.5, 4.5, 4.5, 4.5, 4.5, 4.5], "jero": [4.0, 4.0, 4.0, 4.0, 4.5, 4.5, 4.5, 4.5, 4.5], "miki": [4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0], "gere": [3.5, 3.5, 3.5, 3.5, 3.5, 3.5, 3.5, 3.5, 3.5], "raso": [9.5, 9.25, 9.0, 8.75, 8.75, 8.75, 8.75, 8.75, 8.75]}}};
+const PLAYERS = DATA.players.slice().sort();
+const IS_PLAYER = new Set(PLAYERS);
+const expand = t => new Set(t.flatMap(x => x.split('/')));
+/* Partidos = los del archivo de datos + los que el administrador carga desde la página (si tienen la misma fecha, estos reemplazan al del archivo) */
+let REMOTE = [], M = [], LAST = null;
+function buildMatches(){
+  const by = new Map(DATA.matches.map(m => [m.d, m])), rem = new Set(REMOTE.filter(m => !m.deleted).map(m => m.d));
+  for(const m of REMOTE){ if(m.deleted) by.delete(m.d); else by.set(m.d, m) }
+  M = [...by.values()].sort((a,b) => a.d.localeCompare(b.d)).map((m,i) => ({...m, i, draw:m.ga === m.gb, A:expand(m.a), B:expand(m.b), remote:rem.has(m.d)}));
+  LAST = M[M.length-1];
+}
+buildMatches();
+/* Tierlists oficiales = historial de la planilla + la de hoy (dic 26) + las que el administrador guarda desde la página (una por mes) */
+DATA.tierMonth = DATA.tierMonth || '2026-12';
+let TIERS_REMOTE = [], SNAPS = [], TIER = {};
+function buildTiers(){
+  const H = DATA.history, by = new Map();
+  H.months.forEach((d,i) => { const sc = {}; for(const p in H.scores) if(H.scores[p][i] != null) sc[p] = H.scores[p][i]; by.set(d, sc) });
+  by.set(DATA.tierMonth, DATA.tier);
+  for(const t of TIERS_REMOTE) by.set(t.d, t.scores);
+  SNAPS = [...by.entries()].sort((a,b) => a[0].localeCompare(b[0])).map(([d,scores]) => ({d, scores}));
+  TIER = SNAPS[SNAPS.length-1].scores;
+}
+buildTiers();
+const MES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const cap = s => esc(s.replace(/(^|[\s(\/])(\p{L})/gu, (_,a,b) => a + b.toUpperCase()));
+const fecha = d => `${+d.slice(8)}/${+d.slice(5,7)}/${d.slice(2,4)}`;
+const mesLabel = k => `${MES[+k.slice(5,7)-1]} ${k.slice(2,4)}`;
+const num = v => String(v).replace('.', ',');
+const pct = (a,b) => b ? Math.round(100*a/b) + '%' : '–';
+
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem('caf.'+k); return v == null ? d : JSON.parse(v) }catch(e){ return d } },
+  set(k, v){ try{ localStorage.setItem('caf.'+k, JSON.stringify(v)) }catch(e){} }
+};
+
+/* ---------- cálculos (mismas reglas que la planilla) ---------- */
+const res = (m,p) => m.A.has(p) ? (m.draw ? 'E' : 'G') : m.B.has(p) ? (m.draw ? 'E' : 'P') : null;
+const inRange = r => { const [a,b] = bounds(r); return M.filter(m => m.d >= a && m.d <= b) };
+function bounds(r){
+  if(r.key === 'all') return ['0000','9999'];
+  if(r.key === '3m'){ const d = new Date(LAST.d+'T12:00:00Z'); d.setUTCMonth(d.getUTCMonth()-3); return [d.toISOString().slice(0,10),'9999'] }
+  if(r.key === 'custom') return [r.from || '0000', r.to || '9999'];
+  return [r.key+'-01-01', r.key+'-12-31'];
+}
+function tally(ms, p){
+  const t = {G:0,E:0,P:0};
+  for(const m of ms){ const r = res(m,p); if(r) t[r]++ }
+  t.PJ = t.G+t.E+t.P; return t;
+}
+function relations(ms, p, min){
+  const rows = PLAYERS.filter(q => q !== p).map(q => {
+    const o = {q, wg:0, wp:0, vg:0, vp:0};
+    for(const m of ms){
+      if(m.draw) continue;
+      const mine = res(m,p); if(!mine) continue;
+      const mySide = m.A.has(p) ? m.A : m.B, other = m.A.has(p) ? m.B : m.A;
+      if(mySide.has(q)) mine === 'G' ? o.wg++ : o.wp++;
+      if(other.has(q))  mine === 'G' ? o.vg++ : o.vp++;
+    }
+    return o;
+  });
+  const list = (k, other) => rows.map(o => ({q:o.q, n:o[k], total:o[k]+o[other]}))
+    .filter(x => x.total >= Math.max(1,min) && x.n/x.total >= .5)
+    .sort((a,b) => b.n/b.total - a.n/a.total || b.total - a.total || a.q.localeCompare(b.q));
+  return { ganaCon:list('wg','wp'), pierdeCon:list('wp','wg'), leGana:list('vg','vp'), pierdeContra:list('vp','vg') };
+}
+function ranking(ms, min, sort){
+  const rows = PLAYERS.map(p => { const t = tally(ms,p); return {p, ...t, w: t.G+t.P ? t.G/(t.G+t.P) : null} })
+    .filter(x => x.PJ >= Math.max(1,min) && x.w !== null);
+  return rows.sort((a,b) => sort === 'pj' ? b.PJ - a.PJ || b.w - a.w : b.w - a.w || b.PJ - a.PJ);
+}
+function versus(ms, a, b){
+  const out = {contra:{A:0,E:0,B:0}, juntos:{G:0,E:0,P:0}, items:[]};
+  for(const m of ms){
+    const ra = res(m,a), rb = res(m,b); if(!ra || !rb) continue;
+    const together = (m.A.has(a) && m.A.has(b)) || (m.B.has(a) && m.B.has(b));
+    const k = together ? ra : (m.draw ? 'E' : ra === 'G' ? 'A' : 'B');
+    out[together ? 'juntos' : 'contra'][k]++;
+    out.items.push({m, together, k});
+  }
+  return out;
+}
+const absence = p => { for(let i = M.length-1; i >= 0; i--) if(res(M[i],p)) return M.length-1-i; return null };
+
+/* ---------- estado ---------- */
+let mostPlayed = PLAYERS.slice().sort((a,b) => tally(M,b).PJ - tally(M,a).PJ);
+const valid = (v,d) => IS_PLAYER.has(v) ? v : d;
+const S = {
+  tabla:{range:{key:LAST.d.slice(0,4)}, min:10, sort:'w'},
+  jugador:{range:{key:'all'}, min:4, p:valid(store.get('player'), mostPlayed[0]), vista:'cal', n:6},
+  versus:{range:{key:'all'}, a:'joaco', b:'meaglia', juntos:true, contra:true},
+  tiers:{mode:'oficial', vsel:[], sel:['nico','kraj','eze','maquina','dylan']},
+  cuenta:{pick:null, chooser:false, confirm:null, msg:'', err:false, busy:false},
+  equipos:{...{sel:[], guests:[], teams:null, alt:0, q:''}, ...store.get('equipos', {})}
+};
+const saveTeams = () => { const {q, ...rest} = S.equipos; store.set('equipos', rest) };
+
+/* ---------- piezas ---------- */
+let years = [...new Set(M.map(m => m.d.slice(0,4)))].reverse();
+function displayRange(r){
+  if(r.key === 'custom') return [r.from || M[0].d, r.to || LAST.d];
+  if(r.key === 'all') return [M[0].d, LAST.d];
+  const [a,b] = bounds(r); return [a, b === '9999' ? LAST.d : b];
+}
+function rangeUI(view){
+  const r = S[view].range, [f,t] = displayRange(r);
+  const chip = (k,l) => `<button class="chip" data-act="range" data-v="${k}" aria-pressed="${r.key===k}">${l}</button>`;
+  return `<div class="chips" role="group" aria-label="Período">${chip('all','Todo')}${years.map(y => chip(y,y)).join('')}${chip('3m','3 meses')}</div>
+    <div class="row"><label class="field">Desde<input type="date" id="from" data-change="from" value="${f}"></label><label class="field">Hasta<input type="date" id="to" data-change="to" value="${t}"></label></div>`;
+}
+const tierOf = p => p > 60 ? 'hi' : p < 40 ? 'lo' : 'mid';
+const TIER_TXT = {hi:'Más del 60%', mid:'Entre 40% y 60%', lo:'Menos del 40%'};
+function rankTable(rows){
+  const body = rows.map((x,i) => `<tr class="t-${x.t}${i % 2 ? ' z' : ''}"><td class="pos">${i+1}</td><td class="name"><button data-act="open" data-v="${esc(x.p)}">${cap(x.p)}<div class="bar"><i style="width:${(100*x.w).toFixed(1)}%"></i></div></button></td><td>${x.PJ}</td><td>${x.G}</td><td>${x.E}</td><td>${x.P}</td><td class="pct"><span class="pill" title="${TIER_TXT[x.t]}">${x.pc}%</span></td></tr>`).join('');
+  return `<table class="rank"><thead><tr><th></th><th>Jugador</th><th title="Partidos jugados">PJ</th><th title="Ganados">G</th><th title="Empatados">E</th><th title="Perdidos">P</th><th>%</th></tr></thead><tbody>${body}</tbody></table>`;
+}
+const stepper = (label, v) => `<div class="row"><span class="note">${label}</span><span class="stepper"><button data-act="step" data-v="-1" aria-label="Bajar">−</button><output>${v}</output><button data-act="step" data-v="1" aria-label="Subir">+</button></span></div>`;
+const playerSelect = (id, value, label, all) => `<label class="field">${label}<select id="${id}" data-change="${id}">${all ? `<option value="">Todos</option>` : ''}${PLAYERS.map(p => `<option value="${esc(p)}" ${p===value?'selected':''}>${cap(p)}</option>`).join('')}</select></label>`;
+function scoreboard(m, me){
+  const ul = t => `<ul>${t.map(x => `<li class="${x.split('/').some(n=>IS_PLAYER.has(n)) ? '' : 'guest'} ${me && x.split('/').includes(me) ? 'me' : ''}">${cap(x)}</li>`).join('')}</ul>`;
+  return `<div class="row between"><span class="tag">${m.draw ? 'Empate' : '← Ganaron'}</span><span class="tag">${fecha(m.d)}</span><span class="tag">${m.draw ? 'Empate' : 'Perdieron →'}</span></div>
+  <div class="score">${ul(m.a)}<span class="num">${m.ga} - ${m.gb}</span>${ul(m.b)}</div>`;
+}
+function timeline(ms, cell){
+  const by = {};
+  for(const m of ms){ const html = cell(m); if(html !== null) (by[m.d.slice(0,7)] ||= []).push(html) }
+  const keys = Object.keys(by).sort().reverse();
+  return keys.length ? `<div class="months">${keys.map(k => `<div class="month"><span>${mesLabel(k)}</span><div>${by[k].join('')}</div></div>`).join('')}</div>` : `<p class="note">No hay partidos en este período.</p>`;
+}
+const sq = (m, cls, text, label) => `<button class="sq ${cls}" data-act="match" data-v="${m.i}" aria-label="${fecha(m.d)}: ${label}" title="${fecha(m.d)}: ${label}">${text}</button>`;
+const WORD = {G:'ganó', E:'empató', P:'perdió'};
+
+/* ---------- cuenta y votaciones: nube real (Firebase) o modo demostración ---------- */
+const CONFIG = window.CAF_CONFIG || {firebase:null, admin:''};
+const realConfig = c => !!(c.firebase && c.firebase.apiKey && !/PEGAR/i.test(c.firebase.apiKey));
+const safeUrl = u => /^https:\/\//i.test(u || '') ? u : '';
+const initials = n => ((String(n || '').match(/\p{L}+/gu) || ['?']).slice(0,2).map(w => w[0]).join('') || '?').toUpperCase();
+const avatar = (p, lg) => `<span class="av${lg ? ' lg' : ''}" aria-hidden="true">${esc(initials(p.name || p.nick))}${safeUrl(p.photo) ? `<img src="${esc(safeUrl(p.photo))}" alt="" referrerpolicy="no-referrer" loading="lazy">` : ''}</span>`;
+const person = p => `<span class="who">${avatar(p)}<span>${p.name ? esc(p.name) : cap(p.nick)}</span></span>`;
+const clone = v => JSON.parse(JSON.stringify(v ?? null));
+const errText = e => { const t = String(e?.code || '') + ' ' + String(e?.message || '');
+  return /permission/i.test(t) ? 'No se pudo guardar: falta un permiso. Revisá que tu cuenta tenga apodo y que las reglas de Firebase estén publicadas.'
+    : /network|unavailable|offline/i.test(t) ? 'Sin conexión. Probá de nuevo en un rato.' : 'No se pudo completar. Probá de nuevo.' };
+
+/* Versión de prueba: guarda todo en este navegador (sirve para ver cómo funciona antes de conectar la nube) */
+function demoBackend(){
+  const KEY = 'caf.demo.db', blank = () => ({profiles:{}, nicks:{}, emails:{}, tierlists:{}, votes:{}, mine:{}, matches:{}, tiers:{}});
+  let db = blank(), cur = null; const cbs = [];
+  try{ const v = localStorage.getItem(KEY); if(v) db = {...blank(), ...JSON.parse(v)}; cur = localStorage.getItem('caf.demo.user') }catch(e){}
+  const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(db)) }catch(e){} };
+  const USERS = {
+    ana:{uid:'demo-ana', name:'Ana (prueba)', photo:'', email:'ana@ejemplo.com', admin:false},
+    beto:{uid:'demo-beto', name:'Beto (prueba)', photo:'', email:'beto@ejemplo.com', admin:false},
+    admin:{uid:'demo-admin', name:'Administrador (prueba)', photo:'', email:'admin@ejemplo.com', admin:true}
+  };
+  const notify = () => cbs.forEach(f => f(USERS[cur] ? {...USERS[cur]} : null));
+  const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 };
+  return {
+    demo:true, users:USERS,
+    onAuth(cb){ cbs.push(cb); notify() },
+    async signIn(id){ cur = id; try{ localStorage.setItem('caf.demo.user', id) }catch(e){} notify() },
+    async signOut(){ cur = null; try{ localStorage.removeItem('caf.demo.user') }catch(e){} notify() },
+    async profile(uid){ const p = db.profiles[uid]; return p ? {uid, ...clone(p)} : null },
+    async taken(){ return clone(db.nicks) },
+    async claim(u, nick){ if(db.nicks[nick]) throw new Error('taken'); db.nicks[nick] = u.uid; db.profiles[u.uid] = {nick, name:u.name, photo:u.photo, status:u.admin ? 'approved' : 'pending'}; db.emails[u.uid] = u.email; save() },
+    async approved(){ return Object.entries(db.profiles).filter(([,p]) => p.status === 'approved').map(([uid,p]) => ({uid, ...clone(p)})) },
+    async pending(){ return Object.entries(db.profiles).filter(([,p]) => p.status === 'pending').map(([uid,p]) => ({uid, ...clone(p), email:db.emails[uid] || ''})) },
+    async decide(r, ok){ if(ok) db.profiles[r.uid].status = 'approved'; else { delete db.profiles[r.uid]; delete db.nicks[r.nick]; delete db.emails[r.uid] } save() },
+    async tierlists(){ return Object.entries(db.tierlists).map(([uid,t]) => ({uid, ...clone(t)})) },
+    async saveTierlist(uid, d){ db.tierlists[uid] = clone(d); save() },
+    async votes(mid){ return clone(Object.values(db.votes).filter(v => v.matchId === mid)) },
+    async saveVote(mid, uid, d){ db.votes[mid+'__'+uid] = {matchId:mid, uid, ...clone(d)}; save() },
+    async mine(uid){ return clone(db.mine[uid] || {}) },
+    async saveMine(uid, patch){ const o = db.mine[uid] ||= {}; for(const [k,v] of Object.entries(clone(patch))){ if(k === 'matches') o.matches = {...(o.matches || {}), ...v}; else o[k] = v } save() },
+    async matches(){ return clone(Object.values(db.matches || {})) },
+    async saveMatch(m){ (db.matches ||= {})[m.d] = clone(m); save() },
+    async deleteMatch(d){ delete (db.matches ||= {})[d]; save() },
+    async tiers(){ return clone(Object.values(db.tiers || {})) },
+    async saveTier(t){ (db.tiers ||= {})[t.d] = clone(t); save() },
+    async deleteTier(d){ delete (db.tiers ||= {})[d]; save() },
+    async reset(){ db = blank(); save() },
+    async seed(){
+      const R = rng(7), qz = (v, st) => Math.min(10, Math.max(1, Math.round(v/st)*st));
+      mostPlayed.slice(0,6).forEach((nick, k) => {
+        const uid = 'seed-'+nick; if(db.nicks[nick] && db.nicks[nick] !== uid) return;
+        db.nicks[nick] = uid; db.profiles[uid] = {nick, name:nick[0].toUpperCase()+nick.slice(1)+' (ejemplo)', photo:'', status:'approved'};
+        const scores = {}; for(const p of PLAYERS){ if(p !== nick && TIER[p] != null && R() < .8) scores[p] = qz(TIER[p] + (R()-.5)*2.5, .25) }
+        db.tierlists[uid] = {scores, anon:k % 2 === 1};
+        for(const m of M.slice(-4)){ if(!res(m, nick)) continue; const sc = {};
+          for(const p of [...m.A, ...m.B]) if(p !== nick && IS_PLAYER.has(p) && R() < .85) sc[p] = qz(4.5 + R()*5, .5);
+          db.votes[m.d+'__'+uid] = {matchId:m.d, uid, anon:k % 3 === 0, scores:sc} }
+      });
+      save();
+    }
+  };
+}
+
+/* Versión real: Google + Firestore (Firebase). Se activa cuando config.js tiene los datos del proyecto. */
+async function firebaseBackend(cfg, adminEmail){
+  const base = 'https://www.gstatic.com/firebasejs/10.14.1/';
+  const [{initializeApp}, A, F] = await Promise.all([import(base+'firebase-app.js'), import(base+'firebase-auth.js'), import(base+'firebase-firestore.js')]);
+  const app = initializeApp(cfg), auth = A.getAuth(app), db = F.getFirestore(app);
+  const D = (...p) => F.doc(db, ...p), C = n => F.collection(db, n), withId = d => ({uid:d.id, ...d.data()});
+  const adm = (adminEmail || '').trim().toLowerCase();
+  return {
+    demo:false,
+    onAuth(cb){ A.onAuthStateChanged(auth, u => cb(u ? {uid:u.uid, name:u.displayName || '', photo:u.photoURL || '', email:u.email || '', admin:!!adm && u.emailVerified && (u.email || '').toLowerCase() === adm} : null)) },
+    async signIn(){
+      const prov = new A.GoogleAuthProvider();
+      try{ await A.signInWithPopup(auth, prov) }
+      catch(e){
+        if(['auth/popup-closed-by-user','auth/cancelled-popup-request'].includes(e.code)) return;
+        if(['auth/popup-blocked','auth/operation-not-supported-in-this-environment'].includes(e.code)) return A.signInWithRedirect(auth, prov);
+        throw e;
+      }
+    },
+    signOut:() => A.signOut(auth),
+    async profile(uid){ const s = await F.getDoc(D('profiles', uid)); return s.exists() ? withId(s) : null },
+    async taken(){ const s = await F.getDocs(C('nicks')); return Object.fromEntries(s.docs.map(d => [d.id, d.data().uid])) },
+    async claim(u, nick){
+      const b = F.writeBatch(db);
+      b.set(D('nicks', nick), {uid:u.uid});
+      b.set(D('profiles', u.uid), {nick, name:u.name, photo:u.photo, status:u.admin ? 'approved' : 'pending', createdAt:F.serverTimestamp()});
+      b.set(D('private', u.uid), {email:u.email});
+      await b.commit();
+    },
+    async approved(){ const s = await F.getDocs(F.query(C('profiles'), F.where('status','==','approved'))); return s.docs.map(withId) },
+    async pending(){
+      const s = await F.getDocs(F.query(C('profiles'), F.where('status','==','pending'))), rows = s.docs.map(withId);
+      await Promise.all(rows.map(async r => { try{ const e = await F.getDoc(D('private', r.uid)); r.email = e.exists() ? e.data().email : '' }catch(e){ r.email = '' } }));
+      return rows;
+    },
+    async decide(r, ok){
+      if(ok) return F.updateDoc(D('profiles', r.uid), {status:'approved'});
+      const b = F.writeBatch(db); b.delete(D('profiles', r.uid)); b.delete(D('nicks', r.nick)); b.delete(D('private', r.uid)); return b.commit();
+    },
+    async tierlists(){ const s = await F.getDocs(C('tierlists')); return s.docs.map(withId) },
+    saveTierlist:(uid, d) => F.setDoc(D('tierlists', uid), {...clone(d), updatedAt:F.serverTimestamp()}),
+    async votes(mid){ const s = await F.getDocs(F.query(C('votes'), F.where('matchId','==',mid))); return s.docs.map(d => d.data()) },
+    saveVote:(mid, uid, d) => F.setDoc(D('votes', mid+'__'+uid), {matchId:mid, uid, ...clone(d), updatedAt:F.serverTimestamp()}),
+    async mine(uid){ const s = await F.getDoc(D('mine', uid)); return s.exists() ? s.data() : {} },
+    saveMine:(uid, patch) => F.setDoc(D('mine', uid), clone(patch), {merge:true}),
+    async matches(){ const s = await F.getDocs(C('matches')); return s.docs.map(d => { const {updatedAt, ...x} = d.data(); return x }) },
+    async tiers(){ const s = await F.getDocs(C('tiers')); return s.docs.map(d => { const {updatedAt, ...x} = d.data(); return x }) },
+    saveTier:t => F.setDoc(D('tiers', t.d), {...clone(t), updatedAt:F.serverTimestamp()}),
+    deleteTier:d => F.deleteDoc(D('tiers', d)),
+    saveMatch:m => F.setDoc(D('matches', m.d), {...clone(m), updatedAt:F.serverTimestamp()}),
+    deleteMatch:d => F.deleteDoc(D('matches', d))
+  };
+}
+
+/* Cuentas aprobadas + puntajes -> promedios. Solo cuentan: cuentas aprobadas, puntajes de 1 a 10, nadie votándose a sí mismo. */
+function communityTiers(tl, approved, only){
+  const ok = new Map(approved.map(a => [a.uid, a])), acc = {}, voters = [];
+  for(const t of tl){
+    const a = ok.get(t.uid); if(!a || (only && !only.has(a.uid))) continue; let n = 0;
+    for(const [p, v] of Object.entries(t.scores || {})){
+      if(p === a.nick || !IS_PLAYER.has(p) || !(v >= 1 && v <= 10)) continue;
+      (acc[p] ||= []).push(v); n++;
+    }
+    if(n) voters.push({a, anon:!!t.anon, n});
+  }
+  const out = {};
+  for(const p in acc) out[p] = {v:Math.round(acc[p].reduce((x,y) => x+y, 0) / acc[p].length * 4) / 4, n:acc[p].length};
+  return {out, voters};
+}
+/* Además: quien vota tiene que haber jugado ese partido, y a quien califica también. */
+function matchResults(m, votes, approved){
+  const ok = new Map(approved.map(a => [a.uid, a])), acc = {}, who = [];
+  for(const v of votes){
+    const a = ok.get(v.uid); if(!a || !res(m, a.nick)) continue; let n = 0;
+    for(const [p, x] of Object.entries(v.scores || {})){
+      if(p === a.nick || !IS_PLAYER.has(p) || !res(m, p) || !(x >= 1 && x <= 10)) continue;
+      (acc[p] ||= []).push(x); n++;
+    }
+    if(n) who.push({a, anon:!!v.anon});
+  }
+  const rows = Object.entries(acc).map(([p,l]) => ({p, avg:l.reduce((s,x) => s+x, 0) / l.length, n:l.length})).sort((a,b) => b.avg - a.avg || a.p.localeCompare(b.p));
+  if(rows.length >= 2){ const hi = rows[0].avg, lo = rows[rows.length-1].avg; if(hi > lo) rows.forEach(r => { r.best = r.avg === hi; r.worst = r.avg === lo }) }
+  return {rows, who};
+}
+
+/* ---------- datos remotos con caché corta ---------- */
+let B = null, SH = null;
+const AUTH = {ready:false, user:null, profile:null, error:''};
+const TL = {init:false, scores:{}, anon:true, q:'', msg:'', err:false, dirty:false, saving:false};
+const CACHE = {}, BUSY = {};
+function cached(key, load, ttl = 45000){
+  const c = CACHE[key];
+  if(c && Date.now() - c.t < ttl) return c.v;
+  if(!BUSY[key]){
+    const first = !c || c.v === null;
+    BUSY[key] = load().then(v => { CACHE[key] = {v, t:Date.now()} }, e => { console.error(key, e); CACHE[key] = {v:null, t:Date.now() - ttl + 6000} })
+      .then(() => { delete BUSY[key]; if(first){ render(); renderSheet() } });
+  }
+  return c ? c.v : undefined;
+}
+const data = (key, fn) => B ? cached(key, fn) : undefined;
+const bust = (...ks) => ks.forEach(k => { for(const x in CACHE) if(x === k || x.startsWith(k+':')) delete CACHE[x] });
+const loadingCard = t => `<section class="card"><h2>${t}</h2><p class="note">Cargando…</p></section>`;
+const errorCard = t => `<section class="card"><h2>${t}</h2><p class="note err">No se pudo cargar. Revisá tu conexión.</p><button class="btn sm" data-act="reload">Reintentar</button></section>`;
+const nickOf = () => AUTH.profile?.nick || null;
+const fail = (o, e) => { console.error(e); o.msg = errText(e); o.err = true };
+
+/* ---------- puntajes con barra (1 a 10) ---------- */
+const RS = {sh:{step:.5, d:() => SH.scores}};
+const qz = (v, st) => Math.min(10, Math.max(1, Math.round(v/st)*st));
+function rateRow(scope, k, html, aria, v, cls = ''){
+  const st = RS[scope].step, kk = esc(k);
+  return `<div class="rate ${v == null ? 'unset' : ''} ${cls}" data-scope="${scope}" data-k="${kk}">
+    <div class="row between"><span class="who">${html}</span><span class="rv"><output>${v == null ? '—' : num(v)}</output><button class="x" data-act="rclear" data-scope="${scope}" data-k="${kk}" aria-label="Quitar puntaje de ${esc(aria)}">✕</button></span></div>
+    <div class="slide"><button data-act="rstep" data-scope="${scope}" data-k="${kk}" data-v="-1" aria-label="Bajar puntaje de ${esc(aria)}">−</button><input type="range" class="rs" data-scope="${scope}" data-k="${kk}" min="1" max="10" step="${st}" value="${v ?? 6}" aria-label="Puntaje de ${esc(aria)}"><button data-act="rstep" data-scope="${scope}" data-k="${kk}" data-v="1" aria-label="Subir puntaje de ${esc(aria)}">+</button></div></div>`;
+}
+function setRate(scope, k, v){
+  const R = RS[scope], d = R.d();
+  if(v == null) delete d[k]; else d[k] = qz(v, R.step);
+  const row = [...document.querySelectorAll(`.rate[data-scope="${scope}"]`)].find(r => r.dataset.k === k);
+  if(row){ row.classList.toggle('unset', d[k] == null); row.querySelector('output').textContent = d[k] == null ? '—' : num(d[k]); row.querySelector('input').value = d[k] ?? 6 }
+  const o = scope === 'sh' ? SH : TL; o.dirty = true; o.msg = '';
+  const m = document.getElementById(scope+'msg'); if(m) m.textContent = '';
+}
+const anonSwitch = (scope, anon) => `<button class="vsw" role="switch" aria-checked="${!anon}" data-act="anon" data-scope="${scope}" aria-label="Mostrar mi nombre y foto"><span class="${anon?'on':'off'}">Anónimo</span><i class="tr"></i><span class="${anon?'off':'on'}">Con mi nombre y foto</span></button>`;
+
+/* ---------- partido: resultados del grupo + calificar ---------- */
+function openMatch(i){
+  SH = {i, scores:{}, anon:true, goals:'', note:'', msg:'', err:false, dirty:false, saving:false, init:false};
+  sheet.hidden = false; renderSheet(); sheet.querySelector('button')?.focus();
+}
+function votersLine(who){
+  if(!who.length) return '';
+  const named = who.filter(w => !w.anon), anon = who.length - named.length;
+  return `<p class="note">${who.length} ${who.length === 1 ? 'persona calificó' : 'personas calificaron'}${anon ? ` (${anon} ${anon === 1 ? 'anónima' : 'anónimas'})` : ''}.</p>${named.length ? `<div class="people">${named.map(w => person(w.a)).join('')}</div>` : ''}`;
+}
+function resultsHTML(m, votes, ap){
+  if(!B) return `<p class="note">Conectando…</p>`;
+  if(votes === undefined || ap === undefined) return `<p class="note">Cargando calificaciones…</p>`;
+  if(votes === null || ap === null) return `<p class="note err">No se pudieron cargar las calificaciones.</p><button class="btn sm" data-act="reload">Reintentar</button>`;
+  const R = matchResults(m, votes, ap);
+  if(!R.rows.length) return `<p class="note">Todavía nadie calificó este partido.</p>`;
+  return `<ul class="list res">${R.rows.map(r => `<li><span>${cap(r.p)}</span><span class="tag">${r.best ? '★ Mejor' : r.worst ? '▼ Peor' : ''}</span><b>${num(r.avg.toFixed(1))} <small>${r.n} ${r.n === 1 ? 'voto' : 'votos'}</small></b></li>`).join('')}</ul>${votersLine(R.who)}`;
+}
+function formHTML(m, votes, mine){
+  const me = nickOf();
+  if(!B || !AUTH.ready) return '';
+  if(!AUTH.user) return `<div class="banner">Para calificar a los demás, <a href="#cuenta" data-act="close">ingresá con Google</a>. Mirar los resultados no necesita cuenta.</div>`;
+  if(!AUTH.profile) return `<div class="banner">Para calificar, primero <a href="#cuenta" data-act="close">elegí tu apodo</a>.</div>`;
+  if(!res(m, me)) return `<p class="note">Solo califican quienes jugaron este partido, y ${cap(me)} no jugó este día.</p>`;
+  if(votes === null || mine === null) return `<p class="note err">No se pudieron cargar tus datos.</p><button class="btn sm" data-act="reload">Reintentar</button>`;
+  if(!SH.init) return `<p class="note">Cargando tus datos…</p>`;
+  const mates = [...new Set([...m.A, ...m.B])].filter(x => IS_PLAYER.has(x) && x !== me).sort();
+  return `<h3>Calificá a los demás</h3>
+    <p class="note">De 1 a 10, de a 0,5. Lo que dejes en «—» no cuenta. Nadie se califica a sí mismo acá.</p>
+    ${anonSwitch('sh', SH.anon)}
+    <div>${mates.map(p => rateRow('sh', p, cap(p) + ` <span class="note">${m.A.has(me) === m.A.has(p) ? 'compañero' : 'rival'}</span>`, p, SH.scores[p])).join('')}</div>
+    <h3>Mi registro privado</h3>
+    <p class="note">Solo lo ves vos y no cuenta para el grupo.</p>
+    ${rateRow('sh', '*', 'Mi nota', 'mi nota', SH.scores['*'], 'me')}
+    <div class="row"><label class="field">Mis goles<input type="number" id="goals" min="0" max="30" inputmode="numeric" value="${esc(SH.goals)}"></label><label class="field">Comentario<input type="text" id="note" maxlength="200" value="${esc(SH.note)}"></label></div>
+    <div class="row"><button class="btn primary" data-act="savesh" ${SH.saving ? 'disabled' : ''}>${SH.saving ? 'Guardando…' : 'Guardar'}</button><span class="msg ${SH.err ? 'err' : ''}" id="shmsg" role="status">${esc(SH.msg)}</span></div>`;
+}
+function renderSheet(){
+  if(!SH || sheet.hidden) return;
+  const m = M[SH.i], me = nickOf(), signed = !!(B && AUTH.user && AUTH.profile);
+  const votes = data('votes:'+m.d, () => B.votes(m.d)), ap = data('approved', () => B.approved());
+  const mine = signed ? data('mine:'+AUTH.user.uid, () => B.mine(AUTH.user.uid)) : undefined;
+  if(signed && !SH.init && votes && mine){
+    const my = votes.find(v => v.uid === AUTH.user.uid), rec = mine.matches?.[m.d];
+    SH.scores = {...(my?.scores || {})}; if(rec?.self != null) SH.scores['*'] = rec.self;
+    SH.anon = my ? !!my.anon : true; SH.goals = rec?.goals ?? ''; SH.note = rec?.note || ''; SH.init = true;
+  }
+  const body = document.getElementById('sheetBody'), y = body.scrollTop;
+  body.innerHTML = scoreboard(m, current() === 'jugador' ? S.jugador.p : null)
+    + `<h3>Calificaciones del grupo</h3>${resultsHTML(m, votes, ap)}`
+    + formHTML(m, votes, mine)
+    + `<button class="btn" data-act="close">Cerrar</button>`;
+  body.scrollTop = y;
+}
+
+/* ---------- Cuenta ---------- */
+const inApp = /FBAN|FBAV|Instagram|Line\/|MicroMessenger|; wv\)/i.test(navigator.userAgent || '');
+function nickPicker(c){
+  const taken = data('taken', () => B.taken());
+  if(taken === undefined) return `<p class="note">Cargando apodos…</p>`;
+  if(taken === null) return `<p class="note err">No se pudieron cargar los apodos.</p><button class="btn sm" data-act="reload">Reintentar</button>`;
+  return `<h3>Elegí tu apodo</h3>
+    <div class="chips">${PLAYERS.map(n => `<button class="chip" data-act="pickname" data-v="${esc(n)}" aria-pressed="${c.pick === n}" ${taken[n] ? 'disabled' : ''}>${cap(n)}${taken[n] ? '<small>ocupado</small>' : ''}</button>`).join('')}</div>
+    <button class="btn primary" data-act="claim" ${c.pick && !c.busy ? '' : 'disabled'}>${c.busy ? 'Guardando…' : c.pick ? `Elegir «${cap(c.pick)}»` : 'Elegí un apodo de la lista'}</button>`;
+}
+function adminHTML(c){
+  const pend = data('pending', () => B.pending()), ap = data('approved', () => B.approved());
+  if(pend === undefined || ap === undefined) return loadingCard('Administración');
+  if(pend === null || ap === null) return errorCard('Administración');
+  const conf = v => c.confirm === v;
+  const req = r => `<li class="req"><span class="who">${avatar(r, true)}<span><b>${cap(r.nick)}</b> · ${esc(r.name)}<br><small>${esc(r.email)}</small></span></span>
+    <span class="row"><button class="btn sm primary" data-act="decide" data-v="approve|${esc(r.uid)}">Aprobar</button><button class="btn sm" data-act="decide" data-v="reject|${esc(r.uid)}">${conf('reject|'+r.uid) ? '¿Seguro? Tocá de nuevo' : 'Rechazar'}</button></span></li>`;
+  const app = r => `<li class="req"><span class="row between"><span class="who">${avatar(r)}<span><b>${cap(r.nick)}</b> · ${esc(r.name)}</span></span><button class="btn sm" data-act="decide" data-v="remove|${esc(r.uid)}">${conf('remove|'+r.uid) ? '¿Seguro?' : 'Quitar'}</button></span></li>`;
+  return `<section class="card"><div class="row between"><h2>Solicitudes</h2><span class="tag">${pend.length} ${pend.length === 1 ? 'pendiente' : 'pendientes'}</span></div>
+    <p class="note">Fijate que el mail y el nombre coincidan con el apodo. Si rechazás, el apodo queda libre.</p>
+    ${pend.length ? `<ul class="reqs">${pend.map(req).join('')}</ul>` : `<p class="note">No hay solicitudes pendientes.</p>`}
+    <details id="aplist" ${od('aplist')}><summary>Cuentas aprobadas (${ap.length})</summary>${ap.length ? `<ul class="reqs">${ap.map(app).join('')}</ul>` : `<p class="note">Todavía no hay cuentas aprobadas.</p>`}</details></section>`;
+}
+function registroHTML(u){
+  const mine = data('mine:'+u.uid, () => B.mine(u.uid));
+  if(mine === undefined) return loadingCard('Mi registro');
+  if(mine === null) return errorCard('Mi registro');
+  const rows = Object.entries(mine.matches || {}).map(([d,r]) => ({d, i:M.findIndex(m => m.d === d), ...r})).filter(r => r.i >= 0 && (r.self != null || r.goals != null || r.note)).sort((a,b) => b.d.localeCompare(a.d));
+  const notes = rows.filter(r => r.self != null), goals = rows.reduce((s,r) => s + (r.goals || 0), 0);
+  return `<section class="card"><h2>Mi registro</h2><p class="note">Solo lo ves vos.</p>
+    ${rows.length ? `<div class="tiles" style="grid-template-columns:repeat(3,1fr)"><div><b>${rows.length}</b><span>partidos</span></div><div><b>${goals}</b><span>goles</span></div><div><b>${notes.length ? num((notes.reduce((s,r) => s + r.self, 0) / notes.length).toFixed(1)) : '–'}</b><span>nota media</span></div></div>
+    <div>${rows.slice(0,10).map(r => `<div class="reg"><button class="lnk" data-act="match" data-v="${r.i}">${fecha(r.d)}</button><span>nota <b>${r.self != null ? num(r.self) : '–'}</b></span><span>goles <b>${r.goals ?? '–'}</b></span>${r.note ? `<small>${esc(r.note)}</small>` : ''}</div>`).join('')}</div>${rows.length > 10 ? `<p class="note">Se muestran los últimos 10.</p>` : ''}`
+    : `<p class="note">Todavía no anotaste nada.</p>`}
+    ${mine.tierSelf != null ? `<p class="note">Tu puntaje propio en la tierlist: <b>${num(mine.tierSelf)}</b>.</p>` : ''}</section>`;
+}
+function cuentaHTML(){
+  const c = S.cuenta, u = AUTH.user, p = AUTH.profile, demo = !!B?.demo;
+  const demoBox = demo ? `<div class="banner"><b>Modo demostración:</b> los datos quedan solo en este navegador.</div>` : '';
+  if(!AUTH.ready) return loadingCard('Cuenta');
+  if(AUTH.error) return `<section class="card"><h2>Cuenta</h2><p class="note err">${esc(AUTH.error)}</p></section>`;
+  const msg = c.msg ? `<p class="msg ${c.err ? 'err' : ''}" role="status">${esc(c.msg)}</p>` : '';
+  if(!u) return demoBox + `<section class="card"><h2>Cuenta</h2>
+    <p><b>Ingresá para:</b></p>
+    <ul class="steps"><li>Votar en la tier y en los partidos</li><li>Llevar tu propio registro</li></ul>
+    ${inApp ? `<div class="banner">Abrí el link en Chrome o Safari para ingresar con Google.</div>` : ''}
+    <button class="btn primary" data-act="signin">Ingresar con Google</button>
+    ${demo && c.chooser ? `<div class="banner">Elegí un usuario de prueba:<div class="chips" style="margin-top:8px">${Object.entries(B.users).map(([id,x]) => `<button class="chip" data-act="demoin" data-v="${id}">${esc(x.name)}</button>`).join('')}</div></div>` : ''}${msg}</section>`;
+  const status = p ? `<p>Apodo <b>${cap(p.nick)}</b></p>` : '';
+  const top = `<section class="card"><div class="row between"><span class="who">${avatar(u, true)}<span><b>${esc(u.name)}</b>${u.admin ? ' <span class="tag">administrador</span>' : ''}<br><small class="note">${esc(u.email)}</small></span></span></div>
+    ${status}
+    ${!p ? nickPicker(c) : ''}${msg}
+    <div class="row"><button class="btn" data-act="signout">${demo ? 'Cambiar de usuario' : 'Salir'}</button></div></section>`;
+  const tools = demo ? `<details class="card" id="demotools" ${od('demotools')}><summary>Herramientas de demostración</summary><p class="note">Para probar sin esperar a que voten los demás.</p><div class="row"><button class="btn sm" data-act="seed">Cargar votantes de ejemplo</button><button class="btn sm" data-act="reset">Borrar todo lo de prueba</button></div></details>` : '';
+  return demoBox + top + (u.admin ? adminHTML(c) + `<section class="card"><a class="btn primary" href="#datos" style="text-align:center;text-decoration:none">Partidos (tabla y edición)</a></section>` : '') + (p ? registroHTML(u) : '') + tools;
+}
+
+/* ---------- acciones de cuenta y votos ---------- */
+const QUIET = new Set(['rstep','rclear']);
+const OPEN = {};   // qué desplegables están abiertos (se conservan al redibujar)
+const od = id => OPEN[id] ? 'open' : '';
+const ACTS = {
+  async signin(){ if(B.demo){ S.cuenta.chooser = !S.cuenta.chooser; return } try{ await B.signIn() }catch(e){ fail(S.cuenta, e) } },
+  async demoin(id){ S.cuenta.chooser = false; await B.signIn(id) },
+  async signout(){ await B.signOut(); S.cuenta.pick = null; S.cuenta.chooser = B.demo },
+  pickname(v){ S.cuenta.pick = S.cuenta.pick === v ? null : v },
+  async claim(){
+    const c = S.cuenta, nick = c.pick; if(!nick || c.busy) return;
+    c.busy = true; c.msg = ''; render();
+    try{ await B.claim(AUTH.user, nick); AUTH.profile = await B.profile(AUTH.user.uid); c.pick = null; bust('taken','approved','pending') }
+    catch(e){ console.error(e); bust('taken'); c.pick = null; c.err = true; c.msg = 'Ese apodo ya lo eligió otra persona, o no se pudo guardar. Elegí otro o probá de nuevo.' }
+    c.busy = false;
+  },
+  async decide(v){
+    const c = S.cuenta, [kind, uid] = v.split('|');
+    if(kind !== 'approve' && c.confirm !== v){ c.confirm = v; return }
+    c.confirm = null;
+    const r = [...(data('pending', () => B.pending()) || []), ...(data('approved', () => B.approved()) || [])].find(x => x.uid === uid); if(!r) return;
+    try{ await B.decide(r, kind === 'approve'); bust('pending','approved','taken','tierlists','votes'); c.msg = ''; c.err = false }catch(e){ fail(c, e) }
+  },
+  async refresh(){ await refreshProfile(true) },
+  async seed(){ await B.seed(); bust('approved','taken','tierlists','votes') },
+  async reset(){ await B.reset(); await loadMatches(); await loadTiers(); bust('approved','pending','taken','tierlists','votes','mine'); AUTH.profile = AUTH.user ? await B.profile(AUTH.user.uid) : null; TL.init = false; TL.scores = {}; SH = null; sheet.hidden = true },
+  reload(){ bust('tierlists','approved','votes','pending','taken','mine') },
+  anon(v, el){ if(el.dataset.scope === 'sh') SH.anon = !SH.anon; else TL.anon = !TL.anon; (el.dataset.scope === 'sh' ? SH : TL).dirty = true },
+  rstep(v, el){ const {scope, k} = el.dataset, d = RS[scope].d(); setRate(scope, k, d[k] == null ? 6 : d[k] + +v * RS[scope].step) },
+  rclear(v, el){ setRate(el.dataset.scope, el.dataset.k, null) },
+  async savetl(){
+    const u = AUTH.user, p = AUTH.profile; if(!u || !p || TL.saving) return;
+    const scores = {}; for(const [k,v] of Object.entries(TL.scores)) if(IS_PLAYER.has(k) && k !== p.nick) scores[k] = v;
+    TL.saving = true; TL.msg = ''; TL.err = false; render();
+    try{
+      await B.saveTierlist(u.uid, {scores, anon:TL.anon});
+      await B.saveMine(u.uid, {tierSelf:TL.scores[p.nick] ?? null});
+      bust('tierlists','mine'); TL.dirty = false;
+      TL.msg = 'Guardada.';
+    }catch(e){ fail(TL, e) }
+    TL.saving = false;
+  },
+  async savesh(){
+    const u = AUTH.user, p = AUTH.profile; if(!u || !p || !SH || SH.saving) return;
+    const m = M[SH.i], scores = {};
+    for(const [k,v] of Object.entries(SH.scores)) if(k !== '*' && IS_PLAYER.has(k) && k !== p.nick && res(m,k)) scores[k] = v;
+    SH.saving = true; SH.msg = ''; SH.err = false; renderSheet();
+    try{
+      await B.saveVote(m.d, u.uid, {anon:SH.anon, scores});
+      await B.saveMine(u.uid, {matches:{[m.d]:{self:SH.scores['*'] ?? null, goals:SH.goals === '' ? null : Math.max(0, Math.min(30, +SH.goals || 0)), note:SH.note.trim()}}});
+      bust('votes','mine'); SH.dirty = false;
+      SH.msg = 'Guardado.';
+    }catch(e){ fail(SH, e) }
+    SH.saving = false;
+  }
+};
+
+/* ---------- partidos: tabla tipo planilla + editor (solo el administrador escribe) ---------- */
+const validMatch = m => m && /^\d{4}-\d\d-\d\d$/.test(m.d) && (m.deleted === true || (Array.isArray(m.a) && Array.isArray(m.b) && m.a.length && m.b.length && Number.isInteger(m.ga) && Number.isInteger(m.gb)));
+async function loadMatches(){
+  if(!B) return;
+  let list; try{ list = (await B.matches()).filter(validMatch) }catch(e){ console.error('partidos', e); return }
+  if(JSON.stringify(list) === JSON.stringify(REMOTE)) return;
+  REMOTE = list; buildMatches();
+  years = [...new Set(M.map(m => m.d.slice(0,4)))].reverse();
+  mostPlayed = PLAYERS.slice().sort((a,b) => tally(M,b).PJ - tally(M,a).PJ);
+  for(const v of ['tabla','jugador','versus']) if(/^\d{4}$/.test(S[v].range.key) && !years.includes(S[v].range.key)) S[v].range = {key:'all'};
+  S.equipos.teams = null; SH = null; sheet.hidden = true; bust('votes');
+  updateSub(); render();
+}
+const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}` };
+const delMatch = async d => { if(DATA.matches.some(x => x.d === d)) await B.saveMatch({d, deleted:true}); else await B.deleteMatch(d) };
+const LD = {open:false, orig:null, d:'', st:{}, ga:'', gb:'', gname:'', msg:'', err:false, saving:false, confirm:null};
+const ldTeams = () => [1,2].map(t => Object.keys(LD.st).filter(k => LD.st[k] === t).sort());
+function loaderHTML(){
+  const msg = LD.msg ? `<p class="msg ${LD.err ? 'err' : ''}" role="status">${esc(LD.msg)}</p>` : '';
+  if(!LD.open) return `<section class="card"><button class="btn primary" data-act="ldnew">Agregar partido</button>${msg}</section>`;
+  const [t1, t2] = ldTeams(), recent = M.slice(-20);
+  const players = PLAYERS.slice().sort((a,b) => tally(recent,b).PJ - tally(recent,a).PJ || a.localeCompare(b));
+  const chip = p => { const t = LD.st[p]; return `<button class="chip" data-act="ldtoggle" data-v="${esc(p)}" aria-pressed="${!!t}" aria-label="${esc(p)}${t ? ', equipo '+t : ''}">${t ? `<b>${t}</b> ` : ''}${cap(p)}</button>` };
+  const guests = Object.keys(LD.st).filter(k => !IS_PLAYER.has(k)).sort();
+  const exists = M.find(m => m.d === LD.d);
+  const list = ms => ms.length ? ms.map(cap).join(', ') : '—';
+  return `<section class="card"><h2>${LD.orig ? 'Editar partido' : 'Agregar partido'}</h2>
+    <p class="note">Tocá un jugador: 1 vez equipo 1, 2 veces equipo 2, 3 veces lo sacás.</p>
+    <label class="field">Fecha<input type="date" id="lddate" value="${esc(LD.d)}"></label>
+    ${exists && LD.orig !== LD.d ? `<div class="banner">Ya hay un partido el ${fecha(LD.d)} (${exists.ga} - ${exists.gb}). Si guardás, lo reemplaza.</div>` : ''}
+    <div class="chips">${players.map(chip).join('')}${guests.map(chip).join('')}</div>
+    <div class="row"><label class="field">Invitado<input type="text" id="ldguest" maxlength="30" placeholder="Nombre" value="${esc(LD.gname)}"></label><button class="btn" data-act="ldguest">Agregar</button></div>
+    <div class="row"><label class="field">Goles equipo 1<input type="number" id="ldga" min="0" max="99" inputmode="numeric" value="${esc(LD.ga)}"></label><label class="field">Goles equipo 2<input type="number" id="ldgb" min="0" max="99" inputmode="numeric" value="${esc(LD.gb)}"></label></div>
+    <div class="teams"><div class="team"><span class="tag">Equipo 1 · ${t1.length}</span><span>${list(t1)}</span></div><div class="team"><span class="tag">Equipo 2 · ${t2.length}</span><span>${list(t2)}</span></div></div>
+    <div class="row"><button class="btn primary" data-act="ldsave" ${LD.saving ? 'disabled' : ''}>${LD.saving ? 'Guardando…' : LD.orig || exists ? 'Guardar cambios' : 'Guardar partido'}</button><button class="btn" data-act="ldclear">Cancelar</button>${LD.orig ? `<button class="btn" data-act="lddel" data-v="${LD.orig}">${LD.confirm === LD.orig ? '¿Seguro? Tocá de nuevo' : 'Borrar partido'}</button>` : ''}</div>${msg}</section>`;
+}
+Object.assign(ACTS, {
+  ldnew(){ Object.assign(LD, {open:true, orig:null, d:todayISO(), st:{}, ga:'', gb:'', gname:'', msg:'', err:false, confirm:null}) },
+  ldtoggle(v){ const t = LD.st[v]; if(!t) LD.st[v] = 1; else if(t === 1) LD.st[v] = 2; else delete LD.st[v]; LD.msg = '' },
+  ldguest(){ const n = LD.gname.trim().toLowerCase().replace(/\s+/g,' '); if(n && n.length <= 30){ LD.st[n] ||= 1 } LD.gname = '' },
+  ldclear(){ Object.assign(LD, {open:false, orig:null, d:'', st:{}, ga:'', gb:'', gname:'', msg:'', err:false, confirm:null}) },
+  ldedit(d){
+    const m = M.find(x => x.d === d); if(!m) return;
+    LD.st = {}; m.a.forEach(n => LD.st[n] = 1); m.b.forEach(n => LD.st[n] = 2);
+    Object.assign(LD, {open:true, orig:d, d, ga:String(m.ga), gb:String(m.gb), msg:'', err:false, confirm:null}); window.scrollTo(0, 0);
+  },
+  async lddel(d){
+    if(LD.confirm !== d){ LD.confirm = d; return }
+    LD.confirm = null;
+    try{ await delMatch(d); await loadMatches(); Object.assign(LD, {open:false, orig:null, st:{}, ga:'', gb:'', err:false, msg:`Borrado el partido del ${fecha(d)}.`}) }catch(e){ fail(LD, e) }
+  },
+  async ldsave(){
+    if(LD.saving) return;
+    const [t1, t2] = ldTeams(), ga = LD.ga === '' ? NaN : +LD.ga, gb = LD.gb === '' ? NaN : +LD.gb;
+    const bad = !/^\d{4}-\d\d-\d\d$/.test(LD.d) ? 'Elegí la fecha.' : !t1.length || !t2.length ? 'Cada equipo necesita al menos un jugador.' : !Number.isInteger(ga) || !Number.isInteger(gb) || ga < 0 || gb < 0 || ga > 99 || gb > 99 ? 'Poné los goles de los dos equipos (números enteros).' : '';
+    if(bad){ LD.msg = bad; LD.err = true; return }
+    LD.saving = true; LD.msg = ''; LD.err = false; render();
+    try{
+      const m = {d:LD.d, a:t1, b:t2, ga, gb};
+      await B.saveMatch(m);
+      if(LD.orig && LD.orig !== LD.d) await delMatch(LD.orig);
+      await loadMatches();
+      Object.assign(LD, {open:false, orig:null, d:'', st:{}, ga:'', gb:'', gname:'', msg:`Guardado: ${fecha(m.d)} · ${ga} - ${gb}.`, err:false});
+    }catch(e){ fail(LD, e) }
+    LD.saving = false;
+  },
+  xlsort(){ XL.asc = !XL.asc },
+  xlmore(){ XL.n += 40 },
+  xlclear(){ Object.assign(XL, {fd:'', f1:'', f2:'', fm:'', fp:'', n:40}) },
+  xlcsv(){
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csvText()], {type:'text/csv;charset=utf-8'}));
+    a.download = `caf-partidos-${todayISO()}.csv`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  },
+  async xlcopy(){ try{ await navigator.clipboard.writeText(csvText()); XL.show = false; XL.msg = 'Copiado.' }catch(e){ XL.show = true; XL.msg = 'Copiá el texto de abajo.' } }
+});
+
+/* Tabla de partidos con filtros por columna */
+const XL = {fd:'', f1:'', f2:'', fm:'', fp:'', asc:false, n:40, msg:'', show:false};
+const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+function xlList(){
+  const has = (txt, q) => !q.trim() || norm(txt).includes(norm(q.trim()));
+  const l = M.filter(m => has(m.d + ' ' + fecha(m.d), XL.fd) && has(m.a.join(' '), XL.f1) && has(m.b.join(' '), XL.f2) && has(`${m.ga}-${m.gb} ${m.ga} - ${m.gb}`, XL.fm) && has([...m.a, ...m.b].join(' '), XL.fp));
+  return XL.asc ? l : l.slice().reverse();
+}
+function xlResHTML(){
+  const l = xlList(), shown = l.slice(0, XL.n);
+  const rows = shown.map((m,i) => `<tr class="${i % 2 ? 'z' : ''}${LD.orig === m.d ? ' sel' : ''}" data-act="ldedit" data-v="${m.d}"><td><button class="lnk" data-act="ldedit" data-v="${m.d}">${fecha(m.d)}</button></td><td>${m.a.map(cap).join(', ')}</td><td>${m.b.map(cap).join(', ')}</td><td class="sc"><b>${m.ga}-${m.gb}</b></td></tr>`).join('');
+  return `<p class="note">${l.length} de ${M.length} partidos. Tocá uno para editarlo.</p>
+    <div class="xlwrap"><table class="xl"><thead><tr><th><button class="lnk" data-act="xlsort">Fecha ${XL.asc ? '▲' : '▼'}</button></th><th>Equipo 1</th><th>Equipo 2</th><th>Marcador</th></tr></thead><tbody>${rows || `<tr><td colspan="4" class="note">No hay partidos con esos filtros.</td></tr>`}</tbody></table></div>
+    ${l.length > shown.length ? `<button class="btn sm" data-act="xlmore">Ver más (${l.length - shown.length})</button>` : ''}`;
+}
+const csvCell = t => `"${String(t).replace(/"/g, '""')}"`;
+const csvText = () => [['FECHA','EQUIPO 1','EQUIPO 2','RDO'], ...M.map(m => [`${m.d.slice(8)}/${m.d.slice(5,7)}/${m.d.slice(0,4)}`, m.a.join(', '), m.b.join(', '), `${m.ga} - ${m.gb}`])].map(r => r.map(csvCell).join(',')).join('\r\n');
+function datosHTML(){
+  if(!AUTH.ready || !B) return loadingCard('Partidos');
+  if(!AUTH.user?.admin) return `<section class="card"><h2>Partidos</h2><p class="note">Solo para el administrador.</p><a class="btn" href="#cuenta" style="text-decoration:none;text-align:center">Ir a Cuenta</a></section>`;
+  const f = (id, label, v) => `<label class="field">${label}<input type="search" id="${id}" value="${esc(v)}"></label>`;
+  return `<div class="row between"><h2>Partidos</h2><a class="lnk" href="#cuenta">← Cuenta</a></div>
+    ${loaderHTML()}
+    <section class="card"><div class="grid2">${f('xlfd','Fecha',XL.fd)}${f('xlfm','Marcador',XL.fm)}${f('xlf1','Equipo 1',XL.f1)}${f('xlf2','Equipo 2',XL.f2)}</div>${f('xlfp','Jugador (en cualquier equipo)',XL.fp)}
+    <div class="row between"><button class="btn sm" data-act="xlclear">Limpiar filtros</button></div>
+    <div id="xlres">${xlResHTML()}</div></section>
+    <section class="card"><h3>Copia de seguridad</h3><div class="row"><button class="btn sm" data-act="xlcsv">Descargar CSV</button><button class="btn sm" data-act="xlcopy">Copiar CSV</button><span class="msg" role="status">${esc(XL.msg)}</span></div>
+    ${XL.show ? `<textarea readonly rows="6" style="width:100%" aria-label="CSV" onfocus="this.select()">${esc(csvText())}</textarea>` : ''}</section>`;
+}
+
+/* ---------- tablero de tiers: arrastrar nombres entre filas ---------- */
+const BANDS = Array.from({length:19}, (_,i) => 10 - i*.5);
+const bandOf = v => Math.max(1, Math.floor(v*2)/2);
+const BOARDS = {}, TB = {};
+function boardInner(id){
+  const bd = BOARDS[id], sc = bd.scores(), st = TB[id] ||= {sel:null}, me = bd.me();
+  const by = {}, none = [];
+  for(const p of PLAYERS){ const v = sc[p]; if(v == null) none.push(p); else (by[bandOf(v)] ||= []).push(p) }
+  const chip = p => `<button class="chip${p === me ? ' mine' : ''}" data-act="tbsel" data-board="${id}" data-pid="${esc(p)}" data-v="${esc(p)}" aria-pressed="${st.sel === p}">${cap(p)}${sc[p] != null ? `<small>${num(sc[p])}</small>` : ''}</button>`;
+  const row = (b, label, list) => `<div class="tier drop${st.sel != null ? ' target' : ''}" data-act="tbdrop" data-board="${id}" data-band="${b}" data-v="${b}"><b>${label}</b><div>${list.map(chip).join('')}</div></div>`;
+  const sel = st.sel, v = sel != null ? sc[sel] : null;
+  const bar = sel == null ? `<p class="note">Arrastrá un nombre a otra tier. También podés tocarlo y después tocar la tier.</p>`
+    : `<div class="tbbar"><b>${cap(sel)}</b><span>${v != null ? num(v) : 'sin puntuar'}</span>${bd.fine && v != null ? `<button class="btn sm" data-act="tbnudge" data-board="${id}" data-v="-0.25">−0,25</button><button class="btn sm" data-act="tbnudge" data-board="${id}" data-v="0.25">+0,25</button>` : ''}${v != null ? `<button class="btn sm" data-act="tbdrop" data-board="${id}" data-v="none">Sacar</button>` : ''}<button class="btn sm" data-act="tbsel" data-board="${id}" data-v="${esc(sel)}">Listo</button></div>`;
+  return bar + row('none', '–', none.sort()) + BANDS.map(b => row(b, num(b), (by[b] || []).sort((a,c) => sc[c] - sc[a] || a.localeCompare(c)))).join('');
+}
+function renderBoard(id){
+  const el = document.getElementById('tb-'+id); if(!el) return render();
+  const y = window.scrollY; el.innerHTML = boardInner(id); window.scrollTo(0, y);
+  BOARDS[id].after?.();
+}
+function tbMove(id, pid, band){
+  const bd = BOARDS[id], sc = bd.scores();
+  if(band === 'none') delete sc[pid];
+  else { const cur = sc[pid]; if(!(cur != null && bandOf(cur) === +band)) sc[pid] = +band }
+  bd.dirty();
+}
+let noClickUntil = 0;
+(function dragInit(){
+  let d = null, raf = 0, last = {x:0, y:0};
+  const over = () => { const el = document.elementFromPoint(last.x, last.y); const t = el && el.closest('.tb .drop'); return t && t.dataset.board === d.id ? t : null };
+  const hi = () => { document.querySelectorAll('.drop.over').forEach(x => x.classList.remove('over')); const t = over(); if(t) t.classList.add('over') };
+  const loop = () => { if(!d || !d.on) return; const h = window.innerHeight; if(last.y < 90) window.scrollBy(0, -14); else if(last.y > h - 150) window.scrollBy(0, 14); hi(); raf = requestAnimationFrame(loop) };
+  function begin(){
+    if(!d || d.on) return; d.on = true;
+    const r = d.el.getBoundingClientRect(); d.dx = d.x - r.left; d.dy = d.y - r.top;
+    const g = d.el.cloneNode(true); g.className = 'chip ghost'; g.removeAttribute('data-act'); g.style.width = r.width + 'px'; document.body.appendChild(g); d.ghost = g;
+    d.el.classList.add('dragging'); document.body.classList.add('dragging-now'); move(d.x, d.y); raf = requestAnimationFrame(loop);
+  }
+  function move(x, y){ last = {x, y}; if(d.ghost) d.ghost.style.transform = `translate(${x - d.dx}px,${y - d.dy}px)` }
+  function end(drop){
+    if(!d) return; clearTimeout(d.timer); cancelAnimationFrame(raf);
+    if(d.on){
+      const t = drop ? over() : null;
+      d.ghost?.remove(); d.el.classList.remove('dragging'); document.body.classList.remove('dragging-now');
+      document.querySelectorAll('.drop.over').forEach(x => x.classList.remove('over'));
+      noClickUntil = Date.now() + 450;
+      if(t){ tbMove(d.id, d.pid, t.dataset.band); if(!BOARDS[d.id].fine) TB[d.id].sel = null; else TB[d.id].sel = d.pid; renderBoard(d.id) }
+    }
+    d = null;
+  }
+  document.addEventListener('pointerdown', e => {
+    const c = e.target.closest('.tb .chip[data-pid]'); if(!c || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    d = {el:c, id:c.dataset.board, pid:c.dataset.pid, x:e.clientX, y:e.clientY, type:e.pointerType, on:false};
+    if(e.pointerType !== 'mouse') d.timer = setTimeout(begin, 230);
+  });
+  document.addEventListener('pointermove', e => {
+    if(!d) return;
+    if(!d.on){ const dist = Math.hypot(e.clientX - d.x, e.clientY - d.y); if(d.type === 'mouse'){ if(dist > 5) begin() } else if(dist > 10){ clearTimeout(d.timer); d = null; return } }
+    if(d && d.on) move(e.clientX, e.clientY);
+  });
+  document.addEventListener('pointerup', () => end(true));
+  document.addEventListener('pointercancel', () => end(false));
+  document.addEventListener('touchmove', e => { if(d && d.on) e.preventDefault() }, {passive:false});
+  document.addEventListener('contextmenu', e => { if(e.target.closest('.tb .chip')) e.preventDefault() });
+  document.addEventListener('click', e => { if(Date.now() < noClickUntil){ e.stopPropagation(); e.preventDefault() } }, true);
+})();
+Object.assign(ACTS, {
+  tbsel(v, el){ const id = el.dataset.board, st = TB[id] ||= {sel:null}; st.sel = st.sel === v ? null : v },
+  tbdrop(v, el){ const id = el.dataset.board, st = TB[id]; if(!st || st.sel == null) return; tbMove(id, st.sel, v); if(v === 'none') st.sel = null },
+  tbnudge(v, el){ const id = el.dataset.board, st = TB[id], sc = BOARDS[id].scores(); if(st.sel == null || sc[st.sel] == null) return; sc[st.sel] = Math.min(10, Math.max(1, sc[st.sel] + +v)); BOARDS[id].dirty() }
+});
+
+/* ---------- Mi tierlist (calco de la oficial, con los nombres arrastrables) ---------- */
+BOARDS.tl = {scores:() => TL.scores, fine:false, me:() => nickOf(), dirty:() => { TL.dirty = true; TL.msg = '' },
+  after:() => { const m = document.getElementById('tlmsg'); if(m){ m.classList.remove('err'); m.textContent = `Puntuaste a ${Object.keys(TL.scores).filter(k => k !== nickOf()).length}` } }};
+function miaHTML(){
+  const head = '<h2>Mi tierlist</h2>', u = AUTH.user, p = AUTH.profile;
+  if(!B || !AUTH.ready) return loadingCard('Mi tierlist');
+  if(!u) return `<section class="card">${head}<p class="note">Ingresá para armar tu tierlist.</p><a class="btn primary" href="#cuenta" style="text-align:center;text-decoration:none">Ir a Cuenta</a></section>`;
+  if(!p) return `<section class="card">${head}<p class="note">Primero elegí tu apodo.</p><a class="btn primary" href="#cuenta" style="text-align:center;text-decoration:none">Elegir mi apodo</a></section>`;
+  const tls = data('tierlists', () => B.tierlists()), mine = data('mine:'+u.uid, () => B.mine(u.uid));
+  if(tls === undefined || mine === undefined) return loadingCard('Mi tierlist');
+  if(tls === null || mine === null) return errorCard('Mi tierlist');
+  if(!TL.init){
+    const my = tls.find(t => t.uid === u.uid);
+    TL.scores = {...(my?.scores || {})}; if(mine.tierSelf != null) TL.scores[p.nick] = mine.tierSelf;
+    TL.anon = my ? !!my.anon : true; TL.init = true; TL.dirty = false; TB.tl = {sel:null};
+  }
+  const n = Object.keys(TL.scores).filter(k => k !== p.nick).length;
+  return `<section class="card">${head}
+    ${anonSwitch('tl', TL.anon)}
+    <div class="tb" id="tb-tl">${boardInner('tl')}</div>
+    <div class="row actions"><button class="btn primary" data-act="savetl" ${TL.saving ? 'disabled' : ''}>${TL.saving ? 'Guardando…' : 'Guardar mi tierlist'}</button><span class="msg ${TL.err ? 'err' : ''}" id="tlmsg" role="status">${esc(TL.msg) || `Puntuaste a ${n}`}</span></div></section>`;
+}
+
+/* ---------- Comunidad: promedio, filtrable por votantes públicos ---------- */
+function comunidadHTML(){
+  const T = 'Tierlist de la comunidad';
+  if(!B) return loadingCard(T);
+  const tl = data('tierlists', () => B.tierlists()), ap = data('approved', () => B.approved());
+  if(tl === undefined || ap === undefined) return loadingCard(T);
+  if(tl === null || ap === null) return errorCard(T);
+  const everyone = communityTiers(tl, ap), named = everyone.voters.filter(v => !v.anon);
+  const sel = new Set(S.tiers.vsel.filter(uid => named.some(v => v.a.uid === uid)));
+  const {out, voters} = sel.size ? communityTiers(tl, ap, sel) : everyone;
+  const names = Object.keys(out);
+  if(!everyone.voters.length) return `<section class="card"><h2>${T}</h2><p class="note">Todavía no hay votos.</p>${AUTH.user ? '' : `<a class="btn primary" href="#cuenta" style="text-align:center;text-decoration:none">Ingresar para votar</a>`}</section>`;
+  const bands = {};
+  names.sort((a,b) => out[b].v - out[a].v || a.localeCompare(b)).forEach(p => (bands[Math.floor(out[p].v*2)/2] ||= []).push(p));
+  const anon = everyone.voters.length - named.length;
+  return `<section class="card"><h2>${T}</h2><div>${Object.keys(bands).sort((a,b) => b-a).map(k => `<div class="tier"><b>${num(k)}</b><div>${bands[k].map(p => `<button class="chip" data-act="open" data-v="${esc(p)}" title="${out[p].n} ${out[p].n === 1 ? 'voto' : 'votos'}">${cap(p)}<small>${num(out[p].v)}</small></button>`).join('')}</div></div>`).join('')}</div></section>
+    <section class="card"><div class="row between"><h3>Votaron</h3><span class="tag">${sel.size ? `${sel.size} elegidos` : 'todos'}</span></div>
+    <div class="chips"><button class="chip" data-act="vall" aria-pressed="${!sel.size}">Todos</button>${named.map(v => `<button class="chip" data-act="voter" data-v="${esc(v.a.uid)}" aria-pressed="${sel.has(v.a.uid)}">${safeUrl(v.a.photo) ? avatar(v.a) : ''}${cap(v.a.nick)}</button>`).join('')}</div>
+    <p class="note">${sel.size ? `Promedio solo con lo que votaron los elegidos.` : `Promedio de ${voters.length} ${voters.length === 1 ? 'votante' : 'votantes'}${anon ? `, ${anon} ${anon === 1 ? 'anónimo' : 'anónimos'}` : ''}. Elegí nombres para ver solo sus votos.`}</p></section>`;
+}
+Object.assign(ACTS, {
+  voter(v){ const a = S.tiers.vsel, i = a.indexOf(v); if(i >= 0) a.splice(i, 1); else a.push(v) },
+  vall(){ S.tiers.vsel = [] }
+});
+
+/* ---------- tierlist oficial: versiones guardadas por mes ---------- */
+async function loadTiers(){
+  if(!B) return;
+  let list; try{ list = (await B.tiers()).filter(t => /^\d{4}-\d\d$/.test(t.d) && t.scores && typeof t.scores === 'object') }catch(e){ console.error('tiers', e); return }
+  if(JSON.stringify(list) === JSON.stringify(TIERS_REMOTE)) return;
+  TIERS_REMOTE = list; buildTiers(); render();
+}
+const OF = {open:false, d:'', orig:null, scores:{}, saving:false, msg:'', err:false, dirty:false, confirm:null};
+BOARDS.of = {scores:() => OF.scores, fine:true, me:() => null, dirty:() => { OF.dirty = true; OF.msg = '' }};
+function fullTierTable(edit){
+  const players = [...new Set(SNAPS.flatMap(s => Object.keys(s.scores)))].sort((a,b) => (TIER[b] ?? -1) - (TIER[a] ?? -1) || a.localeCompare(b));
+  return `<div class="scroll"><table><thead><tr><th>Jugador</th>${SNAPS.map(s => `<th>${edit ? `<button class="lnk" data-act="ofedit" data-v="${s.d}">${mesLabel(s.d)}</button>` : mesLabel(s.d)}</th>`).join('')}</tr></thead>
+    <tbody>${players.map(p => `<tr><td>${cap(p)}</td>${SNAPS.map(s => `<td>${s.scores[p] != null ? num(s.scores[p]) : '–'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+function adminTierHTML(){
+  if(!AUTH.user?.admin) return '';
+  const msg = OF.msg ? `<p class="msg ${OF.err ? 'err' : ''}" role="status">${esc(OF.msg)}</p>` : '';
+  if(!OF.open) return `<section class="card"><h2>Administrar tierlist</h2><button class="btn primary" data-act="ofnew">Nueva tierlist</button>${msg}
+    <details id="tiertable" ${od('tiertable')}><summary>Historial completo</summary><p class="note">Tocá una fecha para editar esa versión.</p>${fullTierTable(true)}</details></section>`;
+  const exists = SNAPS.some(s => s.d === OF.d), remote = TIERS_REMOTE.some(t => t.d === OF.d);
+  return `<section class="card"><h2>${OF.orig ? 'Editar tierlist' : 'Nueva tierlist'}</h2>
+    <label class="field">Mes<input type="month" id="ofmonth" value="${esc(OF.d)}"></label>
+    ${exists && OF.orig !== OF.d ? `<div class="banner">Ya hay una tierlist de ${mesLabel(OF.d)}: al guardar se reemplaza.</div>` : ''}
+    <div class="tb" id="tb-of">${boardInner('of')}</div>
+    <div class="row"><button class="btn primary" data-act="ofsave" ${OF.saving ? 'disabled' : ''}>${OF.saving ? 'Guardando…' : 'Guardar'}</button><button class="btn" data-act="ofcancel">Cancelar</button>${remote && OF.orig === OF.d ? `<button class="btn" data-act="ofdel">${OF.confirm ? '¿Seguro?' : 'Borrar versión'}</button>` : ''}</div>${msg}</section>`;
+}
+Object.assign(ACTS, {
+  ofnew(){ Object.assign(OF, {open:true, d:todayISO().slice(0,7), orig:null, scores:{...TIER}, msg:'', err:false, dirty:false, confirm:null}); TB.of = {sel:null} },
+  ofedit(d){ const s = SNAPS.find(x => x.d === d); if(!s) return; Object.assign(OF, {open:true, d, orig:d, scores:{...s.scores}, msg:'', err:false, dirty:false, confirm:null}); TB.of = {sel:null} },
+  ofcancel(){ OF.open = false; OF.msg = '' },
+  async ofsave(){
+    if(OF.saving) return;
+    if(!/^\d{4}-\d\d$/.test(OF.d)){ OF.msg = 'Elegí el mes.'; OF.err = true; return }
+    const scores = {}; for(const [k,v] of Object.entries(OF.scores)) if(IS_PLAYER.has(k) && v >= 1 && v <= 10) scores[k] = v;
+    if(Object.keys(scores).length < 3){ OF.msg = 'Puntuá al menos a 3 jugadores.'; OF.err = true; return }
+    OF.saving = true; OF.msg = ''; OF.err = false; render();
+    try{ await B.saveTier({d:OF.d, scores}); await loadTiers(); OF.open = false; OF.msg = `Guardada la tierlist de ${mesLabel(OF.d)}.` }catch(e){ fail(OF, e) }
+    OF.saving = false;
+  },
+  async ofdel(){
+    if(!OF.confirm){ OF.confirm = true; return }
+    OF.confirm = false;
+    try{ await B.deleteTier(OF.d); await loadTiers(); OF.open = false; OF.msg = `Borrada la versión de ${mesLabel(OF.d)}.`; OF.err = false }catch(e){ fail(OF, e) }
+  }
+});
+
+
+async function run(act, v, el){
+  try{ await ACTS[act](v, el) }catch(e){ console.error(e); S.cuenta.err = true; S.cuenta.msg = errText(e) }
+  if(!QUIET.has(act)){ render(); renderSheet() }
+}
+async function refreshProfile(force){
+  if(!B || !AUTH.user) return;
+  try{ const p = await B.profile(AUTH.user.uid); if(force || p?.status !== AUTH.profile?.status){ AUTH.profile = p; bust('approved','pending','taken','tierlists','votes','mine'); render(); renderSheet() } }catch(e){}
+}
+function updateBadge(){
+  const b = document.getElementById('badge'), n = AUTH.user?.admin ? (CACHE.pending?.v || []).length : 0;
+  b.hidden = !n; b.textContent = n; 
+}
+async function boot(){
+  try{
+    B = realConfig(CONFIG) ? await firebaseBackend(CONFIG.firebase, CONFIG.admin) : demoBackend();
+    B.onAuth(async u => {
+      AUTH.user = u; AUTH.profile = null; TL.init = false; TL.scores = {}; TL.msg = ''; SH = null; sheet.hidden = true;
+      bust('mine','pending');
+      if(u){ try{ AUTH.profile = await B.profile(u.uid) }catch(e){ console.error(e) } }
+      AUTH.ready = true; AUTH.error = '';
+      if(u?.admin) data('pending', () => B.pending());
+      render();
+    });
+    loadMatches(); loadTiers();
+  }catch(e){ console.error(e); AUTH.ready = true; AUTH.error = 'No se pudo conectar con el servicio de ingreso. Revisá tu conexión y recargá la página.'; B = null; render() }
+}
+
+/* ---------- vistas ---------- */
+const VIEWS = {
+  tabla(){
+    const s = S.tabla, ms = inRange(s.range), rows = ranking(ms, s.min, s.sort).map(x => { const pc = Math.round(100*x.w); return {...x, pc, t:tierOf(pc)} });
+    return `<section class="card dark"><h3>Último partido</h3>${scoreboard(LAST)}<button class="btn sm" data-act="match" data-v="${LAST.i}">Calificar jugadores</button></section>
+    <h2>Quién gana más</h2>${rangeUI('tabla')}
+    <div class="row between">${stepper('Mínimo de partidos', s.min)}
+      <div class="chips"><button class="chip" data-act="sort" data-v="w" aria-pressed="${s.sort==='w'}">Por %</button><button class="chip" data-act="sort" data-v="pj" aria-pressed="${s.sort==='pj'}">Por partidos</button></div></div>
+    <section class="card">
+    <p class="note">Tocá un nombre para ver su ficha.</p>
+    <p class="note">${ms.length} partidos en el período. El % es ganados sobre ganados más perdidos; los empates no cuentan.</p>
+    ${rows.length ? rankTable(rows) : `<p class="note">Nadie llega a ${s.min} partidos en este período. Bajá el mínimo.</p>`}</section>`;
+  },
+
+  jugador(){
+    const s = S.jugador, ms = inRange(s.range), all = s.p === '', det = all || s.vista === 'det';
+    const head = `<div class="row">${playerSelect('player', s.p, 'Jugador', true)}</div>${rangeUI('jugador')}`;
+    const matches = () => {
+      const list = ms.filter(m => all || res(m,s.p)).reverse();
+      return (list.length ? '' : `<p class="note">No hay partidos en este período.</p>`)
+        + list.slice(0,s.n).map(m => `<section class="card">${scoreboard(m, s.p)}<button class="btn sm" data-act="match" data-v="${m.i}">Votos y calificaciones</button></section>`).join('')
+        + (list.length > s.n ? `<button class="btn" data-act="more">Ver más partidos (${list.length - s.n})</button>` : '');
+    };
+    if(all) return head + `<section class="card"><h2>Todos los partidos</h2><p class="note">${ms.length} partidos en el período. Los invitados aparecen en gris y no suman en la tabla.</p></section>` + matches();
+    const t = tally(ms, s.p), ab = absence(s.p), rel = relations(ms, s.p, s.min);
+    const block = (title, list) => {
+      const li = x => `<li><span>${cap(x.q)}</span><b>${pct(x.n,x.total)}</b><small>${x.n} de ${x.total}</small></li>`;
+      return `<section class="card"><h3>${title}</h3>${list.length ? `<ul class="list">${list.slice(0,5).map(li).join('')}</ul>${list.length > 5 ? `<details><summary>Ver ${list.length-5} más</summary><ul class="list">${list.slice(5).map(li).join('')}</ul></details>` : ''}` : `<p class="note">Nadie con 50% o más y ese mínimo.</p>`}</section>`;
+    };
+    const vsw = `<button class="vsw" role="switch" aria-checked="${det}" data-act="vista" aria-label="Ver en detalle"><span class="${det?'off':'on'}">Calendario</span><i class="tr"></i><span class="${det?'on':'off'}">Detalle</span></button>`;
+    const cal = `<section class="card">
+      <div class="legend"><span><i class="sq G">G</i>ganó</span><span><i class="sq E">E</i>empató</span><span><i class="sq P">P</i>perdió</span><span><i class="sq no"></i>no jugó</span></div>
+      ${timeline(ms, m => { const r = res(m,s.p); return r ? sq(m, r, r, WORD[r]) : sq(m, 'no', '', 'no jugó') })}</section>`;
+    return head + `<section class="card"><div class="row between"><h2>${cap(s.p)}</h2><span class="tag">Tier ${TIER[s.p] != null ? num(TIER[s.p]) : '–'}</span></div>
+      <div class="tiles"><div><b>${t.PJ}</b><span>jugados</span></div><div><b>${t.G}</b><span>ganados</span></div><div><b>${t.E}</b><span>empates</span></div><div><b>${t.P}</b><span>perdidos</span></div><div><b>${pct(t.G,t.G+t.P)}</b><span>winrate</span></div></div>
+      <p class="note">Asistencia en el período: ${pct(t.PJ, ms.length)} (${t.PJ} de ${ms.length}). ${ab === 0 ? 'Jugó el último partido.' : ab === null ? 'Todavía no jugó.' : `Hace ${ab} ${ab===1?'partido':'partidos'} que no juega.`}</p></section>
+    <div class="row between"><h2>Partido a partido</h2>${vsw}</div>
+    ${det ? matches() : cal}
+    <div class="row between"><h2>Compañeros y rivales</h2>${stepper('Mínimo', s.min)}</div>
+    ${block('Con quién gana más', rel.ganaCon)}${block('Con quién pierde más', rel.pierdeCon)}${block('A quién le gana más', rel.leGana)}${block('Contra quién pierde más', rel.pierdeContra)}`;
+  },
+
+  versus(){
+    const s = S.versus, ms = inRange(s.range);
+    const head = `<div class="row">${playerSelect('va', s.a, 'Jugador 1')}${playerSelect('vb', s.b, 'Jugador 2')}</div>${rangeUI('versus')}`;
+    if(s.a === s.b) return head + `<section class="card"><p class="note">Elegí dos jugadores distintos para compararlos.</p></section>`;
+    const v = versus(ms, s.a, s.b), c = v.contra, j = v.juntos, nc = c.A+c.E+c.B, nj = j.G+j.E+j.P;
+    let ia = s.a[0].toUpperCase(), ib = s.b[0].toUpperCase(); if(ia === ib){ ia = cap(s.a.slice(0,2)); ib = cap(s.b.slice(0,2)) }
+    const split = parts => `<div class="split">${parts.filter(x => x[0]).map(x => `<i style="flex:${x[0]};background:var(${x[1]})"></i>`).join('')}</div>`;
+    const items = new Map(v.items.filter(x => x.together ? s.juntos : s.contra).map(x => [x.m.i, x]));
+    return head + `<div class="chips"><button class="chip" data-act="toggle" data-v="contra" aria-pressed="${s.contra}">En contra</button><button class="chip" data-act="toggle" data-v="juntos" aria-pressed="${s.juntos}">Juntos</button></div>
+    ${s.contra ? `<section class="card"><h3>En contra · ${nc} ${nc===1?'partido':'partidos'}</h3>${nc ? `<div class="h2h"><div><span class="dot" style="background:var(--s1)"></span>${cap(s.a)}<b>${c.A}</b></div><div>${c.E} ${c.E===1?'empate':'empates'}</div><div><span class="dot" style="background:var(--s2)"></span>${cap(s.b)}<b>${c.B}</b></div></div>${split([[c.A,'--s1'],[c.E,'--draw'],[c.B,'--s2']])}<p class="note">Sin contar empates: ${cap(s.a)} ${pct(c.A,c.A+c.B)}, ${cap(s.b)} ${pct(c.B,c.A+c.B)}.</p>` : `<p class="note">No se enfrentaron en este período.</p>`}</section>` : ''}
+    ${s.juntos ? `<section class="card"><h3>Juntos · ${nj} ${nj===1?'partido':'partidos'}</h3>${nj ? `<div class="h2h"><div>Ganaron<b>${j.G}</b></div><div>${j.E} ${j.E===1?'empate':'empates'}</div><div>Perdieron<b>${j.P}</b></div></div>${split([[j.G,'--win'],[j.E,'--draw'],[j.P,'--loss']])}<p class="note">Winrate juntos: ${pct(j.G,j.G+j.P)}.</p>` : `<p class="note">No jugaron en el mismo equipo en este período.</p>`}</section>` : ''}
+    <section class="card"><h3>Calendario</h3>
+      <div class="legend">${s.contra ? `<span><i class="sq round A">${ia}</i>ganó ${cap(s.a)}</span><span><i class="sq round B">${ib}</i>ganó ${cap(s.b)}</span><span><i class="sq round E">E</i>empate en contra</span>` : ''}${s.juntos ? `<span><i class="sq G">G</i>ganaron juntos</span><span><i class="sq P">P</i>perdieron juntos</span><span><i class="sq E">E</i>empate juntos</span>` : ''}</div>
+      ${timeline(ms, m => { const x = items.get(m.i); if(!x) return null;
+        if(x.together) return sq(m, x.k, x.k, {G:'ganaron juntos',E:'empataron juntos',P:'perdieron juntos'}[x.k]);
+        return sq(m, 'round '+x.k, x.k==='A'?ia:x.k==='B'?ib:'E', x.k==='E'?'empate en contra':'ganó '+(x.k==='A'?s.a:s.b)) })}</section>`;
+  },
+
+  tiers(){
+    const s = S.tiers;
+    const tabs = `<div class="chips">${[['oficial','Oficial'],['comunidad','Comunidad'],['mia','Mi tierlist'],['evolucion','Evolución']].map(([k,l]) => `<button class="chip" data-act="mode" data-v="${k}" aria-pressed="${s.mode===k}">${l}</button>`).join('')}</div>`;
+    if(s.mode === 'comunidad') return tabs + comunidadHTML();
+    if(s.mode === 'mia') return tabs + miaHTML();
+    if(s.mode === 'oficial'){
+      const cur = SNAPS[SNAPS.length-1], prev = SNAPS[SNAPS.length-2], bands = {};
+      Object.entries(TIER).sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0])).forEach(([p,v]) => (bands[Math.floor(v*2)/2] ||= []).push([p,v]));
+      return tabs + `<section class="card"><div class="row between"><h2>Tierlist oficial</h2><span class="tag">${mesLabel(cur.d)}</span></div><p class="note">La tierlist oficial cambia en función del winrate de cada jugador en sus últimos partidos.</p><div>${Object.keys(bands).sort((a,b) => b-a).map(k => `<div class="tier"><b>${num(k)}</b><div>${bands[k].map(([p,v]) => { const old = prev?.scores[p]; const d = old == null || old === v ? '' : v > old ? '<span class="up" aria-label="subió">▲</span>' : '<span class="down" aria-label="bajó">▼</span>'; return `<button class="chip" data-act="open" data-v="${esc(p)}">${cap(p)}<small>${num(v)}</small> ${d}</button>` }).join('')}</div></div>`).join('')}</div>
+      ${prev ? `<p class="note">▲▼ marcan cambios desde la versión de ${mesLabel(prev.d)}.</p>` : ''}</section>` + adminTierHTML();
+    }
+    return tabs + `<section class="card"><h2>Evolución del puntaje</h2><p class="note">Elegí hasta 5 jugadores.</p>
+      <div class="chips">${PLAYERS.filter(p => SNAPS.some(x => x.scores[p] != null)).map(p => { const i = s.sel.indexOf(p); return `<button class="chip" data-act="line" data-v="${esc(p)}" aria-pressed="${i>=0}">${i>=0 ? `<span class="dot" style="background:var(--s${i+1})"></span>` : ''}${cap(p)}</button>` }).join('')}</div></section>
+      <section class="card"><div class="chartbox" id="chart"></div>${chartTable()}</section>
+      <section class="card"><details id="tierfull" ${od('tierfull')}><summary>Ver tabla completa</summary>${fullTierTable(false)}</details></section>`;
+  },
+
+  datos(){ return datosHTML() },
+
+  cuenta(){ return cuentaHTML() },
+
+  equipos(){
+    const s = S.equipos;
+    const n = s.sel.length;
+    return `<section class="card"><div class="row between"><h2>Quiénes juegan</h2><span class="tag">${n} elegidos</span></div>
+      <input type="search" id="q" placeholder="Buscar jugador" aria-label="Buscar jugador" value="${esc(s.q)}">
+      <div class="chips" id="pool">${pool()}</div>
+      <details ${s.guestOpen?'open':''}><summary>Agregar un invitado</summary>
+        <form class="row" id="guestForm"><label class="field">Nombre<input type="text" id="gname" maxlength="20"></label>
+        <label class="field">Puntaje<select id="gscore">${Array.from({length:37},(_,i) => 10-i*.25).map(v => `<option value="${v}" ${v===6?'selected':''}>${num(v)}</option>`).join('')}</select></label>
+        <button class="btn" type="submit">Agregar</button></form></details>
+      <div class="row actions"><button class="btn primary" data-act="build" ${n<2?'disabled':''}>Armar equipos parejos</button><button class="btn" data-act="clear">Limpiar</button></div></section>
+    ${teamsUI()}
+    <p class="note">Usa la tierlist oficial. Tocá un nombre dentro de un equipo para pasarlo al otro.</p>`;
+  }
+};
+
+/* ---------- equipos ---------- */
+const scoreOf = p => TIER[p] ?? S.equipos.guests.find(g => g.n === p)?.s ?? 0;
+function pool(){
+  const s = S.equipos, recent = M.slice(-20);
+  const all = [...s.guests.map(g => g.n), ...PLAYERS.slice().sort((a,b) => tally(recent,b).PJ - tally(recent,a).PJ || a.localeCompare(b))];
+  const q = s.q.trim().toLowerCase();
+  return all.filter(p => !q || p.toLowerCase().includes(q)).map(p => `<button class="chip" data-act="pick" data-v="${esc(p)}" aria-pressed="${s.sel.includes(p)}">${cap(p)}<small>${num(scoreOf(p))}</small></button>`).join('') || `<span class="note">No hay nadie con ese nombre. Agregalo como invitado.</span>`;
+}
+/* Prueba todas las combinaciones y guarda las 12 más parejas */
+function balance(list){
+  const sc = list.map(scoreOf), n = list.length, k = Math.floor(n/2), total = sc.reduce((a,b) => a+b, 0);
+  const best = [], pickd = [];
+  const consider = sum => {
+    const diff = Math.abs(total - 2*sum);
+    if(best.length === 12 && diff >= best[11].diff) return;
+    best.push({diff, idx:pickd.slice()}); best.sort((a,b) => a.diff-b.diff); if(best.length > 12) best.pop();
+  };
+  const go = (start, sum) => {
+    if(pickd.length === k) return consider(sum);
+    for(let i = start; i <= n-(k-pickd.length); i++){ pickd.push(i); go(i+1, sum+sc[i]); pickd.pop() }
+  };
+  if(n % 2 === 0){ pickd.push(0); go(1, sc[0]) } else go(0, 0);
+  return best.map(b => { const a = new Set(b.idx); return [list.filter((_,i) => a.has(i)), list.filter((_,i) => !a.has(i))] });
+}
+function teamsUI(){
+  const t = S.equipos.teams; if(!t) return '';
+  const sum = l => l.reduce((a,p) => a+scoreOf(p), 0);
+  const col = (l, i, name, cls) => `<div class="team ${cls}">${l.slice().sort((a,b) => scoreOf(b)-scoreOf(a)).map(p => `<button data-act="swap" data-v="${esc(p)}"><span>${cap(p)}</span><b>${num(scoreOf(p))}</b></button>`).join('')}<div class="total"><span>${name}</span><span>${num(sum(l))}</span></div></div>`;
+  const diff = Math.abs(sum(t[0]) - sum(t[1]));
+  return `<section class="card" id="result"><div class="teams">${col(t[0],0,'Claro','claro')}${col(t[1],1,'Oscuro','oscuro')}</div>
+    <p class="note">${diff === 0 ? 'Quedan exactamente iguales en puntos.' : `Diferencia de ${num(diff)} puntos.`}${t[0].length !== t[1].length ? ` Quedan ${t[0].length} contra ${t[1].length}.` : ''}</p>
+    <div class="row"><button class="btn" data-act="alt">Otra combinación</button><button class="btn" data-act="share">Compartir</button><span class="note" id="copied" role="status"></span></div>
+    <textarea id="copytext" hidden rows="8" style="width:100%" aria-label="Texto para copiar"></textarea></section>`;
+}
+
+/* ---------- compartir los equipos como imagen ---------- */
+function teamsImage(){
+  const t = S.equipos.teams, K = 1.5, W = 600, pad = 12, gap = 12, cw = (W - pad*2 - gap)/2, rh = 34, rg = 6, th = 44;
+  const n = Math.max(t[0].length, t[1].length), H = pad*2 + n*(rh+rg) + th;
+  const c = document.createElement('canvas'); c.width = Math.round(W*K); c.height = Math.round(H*K);
+  const x = c.getContext('2d'); x.scale(K, K);
+  const rr = (X,Y,w,h,r) => { x.beginPath(); x.moveTo(X+r,Y); x.arcTo(X+w,Y,X+w,Y+h,r); x.arcTo(X+w,Y+h,X,Y+h,r); x.arcTo(X,Y+h,X,Y,r); x.arcTo(X,Y,X+w,Y,r); x.closePath() };
+  x.fillStyle = '#f3ead8'; x.fillRect(0,0,W,H);
+  const F = 'system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif';
+  const sum = l => l.reduce((a,p) => a+scoreOf(p), 0);
+  [[t[0],'CLARO','#f8f2e6','#1c2820','rgba(120,130,120,.16)'],[t[1],'OSCURO','#1c2820','#f8f2e6','rgba(200,215,205,.14)']].forEach(([l,name,bg,fg,row],i) => {
+    const X = pad + i*(cw+gap), h = H - pad*2;
+    rr(X,pad,cw,h,12); x.fillStyle = bg; x.fill(); x.strokeStyle = 'rgba(21,51,34,.25)'; x.lineWidth = 1; x.stroke();
+    l.slice().sort((a,b) => scoreOf(b)-scoreOf(a)).forEach((p,j) => {
+      const Y = pad + 8 + j*(rh+rg); rr(X+8,Y,cw-16,rh,7); x.fillStyle = row; x.fill();
+      x.fillStyle = fg; x.textBaseline = 'middle'; x.font = `500 16px ${F}`; x.textAlign = 'left'; x.fillText(p.replace(/(^|[\s(\/])(\p{L})/gu, (_,a,b) => a + b.toUpperCase()), X+18, Y+rh/2+1, cw-90);
+      x.font = `700 15px ${F}`; x.textAlign = 'right'; x.fillText(num(scoreOf(p)), X+cw-18, Y+rh/2+1);
+    });
+    const Y = pad + h - th + 6; x.fillStyle = fg; x.font = `800 20px ${F}`; x.textAlign = 'left'; x.fillText(name, X+18, Y+th/2-4); x.textAlign = 'right'; x.fillText(num(sum(l)), X+cw-18, Y+th/2-4);
+  });
+  const blob = type => new Promise(r => c.toBlob(r, type, .85));
+  return Promise.all([blob('image/png'), blob('image/jpeg')]).then(([a,b]) => ({best: b && b.size < a.size ? b : a, png: a}));
+}
+async function shareTeams(){
+  const msg = document.getElementById('copied'); if(!S.equipos.teams) return;
+  const url = location.href.split('#')[0] + '#equipos', text = `Armá tu equipo acá\n${url}`;
+  msg.textContent = 'Preparando…';
+  try{
+    const {best:b, png} = await teamsImage(), ext = b.type === 'image/png' ? 'png' : 'jpg', file = new File([b], `equipos.${ext}`, {type:b.type});
+    if(navigator.canShare && navigator.canShare({files:[file]})){
+      try{ await navigator.share({files:[file], text}); msg.textContent = '' }catch(e){ msg.textContent = e && e.name === 'AbortError' ? '' : 'No se pudo compartir.' }
+      return;
+    }
+    const href = URL.createObjectURL(png);
+    let copied = false;
+    try{ if(navigator.clipboard && window.ClipboardItem){ await navigator.clipboard.write([new ClipboardItem({'image/png': png})]); copied = true } }catch(e){}
+    msg.innerHTML = `${copied ? 'Imagen copiada: pegala en el chat de WhatsApp.' : 'Acá no se puede abrir el menú de compartir. Mantené apretada la imagen para copiarla o guardarla.'} <a href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">abrir WhatsApp con el mensaje</a><br><img alt="Equipos" src="${href}" style="max-width:100%;margin-top:8px;border-radius:8px">`;
+  }catch(e){ msg.textContent = 'No se pudo armar la imagen.' }
+}
+const teamsText = () => { const t = S.equipos.teams; return `*CLARO*\n${t[0].map(p => '- '+p).join('\n')}\n\n*OSCURO*\n${t[1].map(p => '- '+p).join('\n')}` };
+
+/* ---------- gráfico de evolución ---------- */
+function series(){
+  const labels = SNAPS.map(x => mesLabel(x.d));
+  return {labels, list: S.tiers.sel.map((p,i) => p && {p, i, v:SNAPS.map(x => x.scores[p] ?? null)}).filter(Boolean)};
+}
+function chartTable(){
+  const {labels, list} = series(); if(!list.length) return '';
+  return `<details><summary>Ver en tabla</summary><div class="scroll"><table><thead><tr><th>Jugador</th>${labels.map(l => `<th>${l}</th>`).join('')}</tr></thead><tbody>${list.map(s => `<tr><td>${cap(s.p)}</td>${s.v.map(v => `<td>${v == null ? '–' : num(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+}
+function drawChart(){
+  const box = document.getElementById('chart'); if(!box) return;
+  const {labels, list} = series();
+  if(!list.length){ box.innerHTML = `<p class="note">Elegí al menos un jugador para ver el gráfico.</p>`; return }
+  const W = Math.max(280, box.clientWidth), Hh = 260, L = 30, R = 64, T = 10, B = 24;
+  const vals = list.flatMap(s => s.v).filter(v => v != null);
+  let lo = Math.floor(Math.min(...vals)-.25), hi = Math.ceil(Math.max(...vals)+.25); if(hi-lo < 2) hi = lo+2;
+  const X = i => L + i*(W-L-R)/(labels.length-1), Y = v => T + (hi-v)*(Hh-T-B)/(hi-lo);
+  let g = '';
+  for(let v = lo; v <= hi; v++) g += `<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--muted)">${v}</text>`;
+  labels.forEach((l,i) => { if((labels.length-1-i) % 3 === 0) g += `<text x="${X(i)}" y="${Hh-6}" text-anchor="middle" font-size="11" fill="var(--muted)">${l}</text>` });
+  for(const s of list){
+    let d = '', pen = false;
+    s.v.forEach((v,i) => { if(v == null){ pen = false; return } d += `${pen?'L':'M'}${X(i)} ${Y(v)}`; pen = true });
+    g += `<path d="${d}" fill="none" stroke="var(--s${s.i+1})" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  }
+  const ends = list.map(s => ({s, v:s.v.at(-1)})).filter(e => e.v != null).sort((a,b) => b.v-a.v);
+  let prev = -99;
+  for(const e of ends){ e.y = Math.max(Y(e.v), prev+13); prev = e.y }
+  const over = prev - (Hh-B); if(over > 0){ let nxt = Hh-B; for(let i = ends.length-1; i >= 0; i--){ ends[i].y = Math.min(ends[i].y, nxt); nxt = ends[i].y-13 } }
+  for(const e of ends) g += `<circle cx="${X(labels.length-1)}" cy="${Y(e.v)}" r="4" fill="var(--s${e.s.i+1})" stroke="var(--surface)" stroke-width="2"/><text x="${X(labels.length-1)+9}" y="${e.y+4}" font-size="12" font-weight="600" fill="var(--ink)">${cap(e.s.p)}</text>`;
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Puntaje de cada jugador por mes">${g}<line id="cross" y1="${T}" y2="${Hh-B}" stroke="var(--muted)" visibility="hidden"/></svg><div class="tip" hidden></div>`;
+  const svg = box.querySelector('svg'), tip = box.querySelector('.tip'), cross = box.querySelector('#cross');
+  const move = ev => {
+    const r = svg.getBoundingClientRect(), x = (ev.clientX - r.left)*W/r.width;
+    const i = Math.max(0, Math.min(labels.length-1, Math.round((x-L)/((W-L-R)/(labels.length-1)))));
+    cross.setAttribute('x1', X(i)); cross.setAttribute('x2', X(i)); cross.setAttribute('visibility','visible');
+    tip.hidden = false;
+    tip.innerHTML = `<b>${labels[i]}</b>` + list.filter(s => s.v[i] != null).sort((a,b) => b.v[i]-a.v[i]).map(s => `<div><span class="dot" style="background:var(--s${s.i+1})"></span>${cap(s.p)} <b>${num(s.v[i])}</b></div>`).join('');
+    const px = X(i)*r.width/W; tip.style.left = Math.max(0, px > r.width/2 ? px - tip.offsetWidth - 10 : px + 10) + 'px';
+  };
+  svg.addEventListener('pointermove', move); svg.addEventListener('pointerdown', move);
+  svg.addEventListener('pointerleave', ev => { if(ev.pointerType === 'mouse'){ tip.hidden = true; cross.setAttribute('visibility','hidden') } });
+}
+
+/* ---------- navegación y eventos ---------- */
+const view = document.getElementById('view'), sheet = document.getElementById('sheet');
+const current = () => { const h = location.hash.slice(1) === 'partidos' ? 'jugador' : location.hash.slice(1); return VIEWS[h] ? h : 'tabla' };
+function render(){
+  const c = current(), y = window.scrollY;
+  view.innerHTML = VIEWS[c]();
+  document.querySelectorAll('nav a').forEach(a => a.getAttribute('href') === '#'+(c === 'datos' ? 'cuenta' : c) ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current'));
+  if(c === 'tiers') drawChart();
+  updateBadge();
+  window.scrollTo(0, y);
+}
+document.addEventListener('click', e => {
+  if(e.target === sheet){ sheet.hidden = true; return }
+  const el = e.target.closest('[data-act]'); if(!el) return;
+  const {act, v} = el.dataset, c = current(), s = S[c], q = S.equipos;
+  if(act === 'close'){ sheet.hidden = true; return }
+  if(act === 'match'){ openMatch(+v); return }
+  if(ACTS[act]){ run(act, v, el); return }
+  if(act === 'range'){ s.range = {key:v}; if('n' in s) s.n = 6 }
+  if(act === 'vista'){ s.vista = s.vista === 'det' ? 'cal' : 'det'; s.n = 6 }
+  if(act === 'step') s.min = Math.max(0, Math.min(60, s.min + +v));
+  if(act === 'sort') s.sort = v;
+  if(act === 'toggle') s[v] = !s[v];
+  if(act === 'more') s.n += 20;
+  if(act === 'mode') s.mode = v;
+  if(act === 'open'){ S.jugador.p = v; store.set('player', v); location.hash = 'jugador'; window.scrollTo(0,0); return }
+  if(act === 'line'){
+    const sel = S.tiers.sel, i = sel.indexOf(v);
+    if(i >= 0) sel[i] = null;
+    else { let free = sel.indexOf(null); if(free < 0 && sel.length < 5) free = sel.length; if(free >= 0) sel[free] = v }
+  }
+  if(act === 'pick'){ const i = q.sel.indexOf(v); i >= 0 ? q.sel.splice(i,1) : q.sel.length < 22 && q.sel.push(v); q.teams = null }
+  if(act === 'build'){ q.alt = 0; q.teams = balance(q.sel.slice().sort())[0] }
+  if(act === 'alt'){ const o = balance(q.teams.flat().sort()); q.alt = (q.alt+1) % o.length; q.teams = o[q.alt] }
+  if(act === 'swap'){ const from = q.teams[0].includes(v) ? 0 : 1; q.teams[from] = q.teams[from].filter(p => p !== v); q.teams[1-from].push(v) }
+  if(act === 'clear'){ q.sel = []; q.teams = null; q.guests = []; q.q = '' }
+  if(act === 'share'){ shareTeams(); return }
+  if(c === 'equipos') saveTeams();
+  render();
+  if(act === 'build') document.getElementById('result')?.scrollIntoView({block:'nearest', behavior:'smooth'});
+});
+document.addEventListener('change', e => {
+  if(e.target.id === 'lddate'){ LD.d = e.target.value; render(); return }
+  if(e.target.id === 'ofmonth'){ OF.d = e.target.value; render(); return }
+  const k = e.target.dataset.change; if(!k) return;
+  const v = e.target.value, c = current();
+  if(k === 'from' || k === 'to'){ const [f,t] = displayRange(S[c].range); S[c].range = {key:'custom', from:k==='from'?v:f, to:k==='to'?v:t}; if('n' in S[c]) S[c].n = 6 }
+  if(k === 'player'){ S.jugador.p = v; S.jugador.n = 6; if(v) store.set('player', v) }
+  if(k === 'va') S.versus.a = v;
+  if(k === 'vb') S.versus.b = v;
+  render();
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if(t.id === 'q'){ S.equipos.q = t.value; document.getElementById('pool').innerHTML = pool() }
+  else if(t.classList.contains('rs')) setRate(t.dataset.scope, t.dataset.k, +t.value);
+  else if(t.id === 'goals' && SH){ SH.goals = t.value; SH.dirty = true }
+  else if(t.id === 'note' && SH){ SH.note = t.value; SH.dirty = true }
+  else if(/^xlf/.test(t.id)){ XL[{xlfd:'fd',xlf1:'f1',xlf2:'f2',xlfm:'fm',xlfp:'fp'}[t.id]] = t.value; XL.n = 40; document.getElementById('xlres').innerHTML = xlResHTML() }
+  else if(t.id === 'lddate'){ LD.d = t.value; LD.msg = '' }
+  else if(t.id === 'ldga') LD.ga = t.value;
+  else if(t.id === 'ldgb') LD.gb = t.value;
+  else if(t.id === 'ldguest') LD.gname = t.value;
+});
+document.addEventListener('toggle', e => { if(e.target.id) OPEN[e.target.id] = e.target.open }, true);
+document.addEventListener('error', e => { if(e.target.tagName === 'IMG') e.target.remove() }, true);
+document.addEventListener('visibilitychange', () => { if(!document.hidden) refreshProfile(false) });
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  if(e.target.id !== 'guestForm') return;
+  const q = S.equipos, name = document.getElementById('gname').value.trim().toLowerCase(); if(!name) return;
+  if(!IS_PLAYER.has(name) && !q.guests.some(g => g.n === name)) q.guests.push({n:name, s:+document.getElementById('gscore').value});
+  if(!q.sel.includes(name) && q.sel.length < 22) q.sel.push(name);
+  q.teams = null; saveTeams(); render();
+});
+document.addEventListener('keydown', e => { if(e.key === 'Escape') sheet.hidden = true });
+window.addEventListener('hashchange', () => { sheet.hidden = true; S.cuenta.msg = ''; S.cuenta.confirm = null; render(); window.scrollTo(0,0) });
+let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(drawChart, 150) });
+const themeSw = document.getElementById('themeSw');
+function applyTheme(d){ document.documentElement.setAttribute('data-caf', d ? 'dark' : 'light'); themeSw.setAttribute('aria-checked', String(d)) }
+applyTheme(store.get('dark', false) === true);
+themeSw.addEventListener('click', () => { const d = themeSw.getAttribute('aria-checked') !== 'true'; applyTheme(d); store.set('dark', d) });
+const updateSub = () => { document.getElementById('sub').textContent = `${M.length} partidos · último el ${fecha(LAST.d)}` };
+updateSub();
+render();
+boot();
+</script>
+</body></html>
