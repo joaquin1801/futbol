@@ -217,6 +217,14 @@ textarea,input[type=datetime-local]{width:100%;min-width:0;background:var(--surf
 .people{display:flex;flex-wrap:wrap;gap:6px 14px}
 .chip:disabled{opacity:.4;text-decoration:line-through;cursor:default}
 .chip.mine{border-color:var(--accent)}
+.nudge{position:fixed;left:12px;right:12px;bottom:76px;max-width:616px;margin:0 auto;z-index:6;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-left:5px solid var(--pitch);border-radius:14px;padding:12px 14px 12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.28);animation:nudgein .3s ease-out}
+.nudge[hidden]{display:none}
+.nudge p{margin:0 28px 10px 0;font-weight:600;font-size:15px;line-height:1.3}
+.nudge .x{position:absolute;top:4px;right:4px;width:36px;height:36px;border:0;background:none;color:var(--muted);font-size:22px;line-height:1;cursor:pointer}
+.nudge .acts{display:flex;gap:8px;flex-wrap:wrap}
+.nudge .btn{margin:0}
+@keyframes nudgein{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.nudge{animation:none}}
 .banner{background:var(--surface-2);border:1px dashed var(--line);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--muted)}
 .banner b{color:var(--ink)}
 .banner a{color:var(--accent);font-weight:600}
@@ -276,6 +284,7 @@ body.dragging-now{cursor:grabbing}
   <div class="hbtns"><button class="bell" id="bell" aria-label="Notificaciones"><svg viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4z"/><path d="M10 21a2 2 0 0 0 4 0"/></svg><b class="badge" id="nbadge" hidden></b></button>
   <button class="sw" id="themeSw" role="switch" aria-checked="false" aria-label="Modo oscuro"><span>Oscuro</span><i class="tr"></i></button></div></div></header>
 <main class="wrap" id="view"></main>
+<div class="nudge" id="nudge" role="alert" hidden></div>
 <nav aria-label="Secciones"><div>
   <a href="#tabla"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Tabla</a>
   <a href="#jugador"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-5 8-5s6.5 1 8 5"/></svg>Jugadores</a>
@@ -1110,6 +1119,61 @@ function updateBadge(){
   b.hidden = !n; b.textContent = n;
   const h = document.getElementById('hbadge'); if(h){ h.hidden = !n; h.textContent = n }
 }
+/* ---------- avisos (recordatorios) ---------- */
+const NUDGE = {ran:false, kind:'', mine:null};
+const sess = {get:k => { try{ return sessionStorage.getItem(k) }catch(e){ return null } }, set:(k,v) => { try{ sessionStorage.setItem(k,v) }catch(e){} }};
+function nudgeHide(){ const n = document.getElementById('nudge'); if(n){ n.hidden = true; n.innerHTML = '' } }
+function nudgeShow(kind, text, goLabel){
+  const n = document.getElementById('nudge'); if(!n) return;
+  NUDGE.kind = kind; sess.set('caf.nudge', '1');
+  n.innerHTML = `<button class="x" data-act="nudge_x" aria-label="No mostrar más">×</button><p>${esc(text)}</p><div class="acts"><button class="btn primary sm" data-act="nudge_go">${esc(goLabel)}</button><button class="btn sm" data-act="nudge_later">Recordarme más tarde</button></div>`;
+  n.hidden = false;
+}
+async function tryNudge(){
+  if(NUDGE.ran || !NUDGE.mok || !AUTH.ready || !B || !LAST || sess.get('caf.nudge')) return;
+  NUDGE.ran = true;
+  try{
+    const first = !sess.get('caf.visit'); sess.set('caf.visit','1');
+    const u = AUTH.user, p = AUTH.profile;
+    if(!u){
+      let v = +store.get('visits', 0) || 0; if(first){ v++; store.set('visits', v) }
+      const until = +store.get('loginX', 0) || 0;
+      if(v >= 2 && Date.now() > until) nudgeShow('login', 'Todavía no iniciaste con Google, hacelo para poder votar y guardar tus partidos', 'Iniciar sesión');
+      return;
+    }
+    if(!p) return;
+    const mine = await B.mine(u.uid); if(AUTH.user?.uid !== u.uid) return;
+    const nd = {...(mine.nudge || {})}; NUDGE.mine = nd;
+    if(first){ nd.v = (nd.v || 0) + 1; B.saveMine(u.uid, {nudge:nd}).catch(e => console.error('aviso', e)) }
+    const played = !!res(LAST, p.nick);
+    if(played && nd.m !== LAST.d){
+      const votes = await B.votes(LAST.d); if(AUTH.user?.uid !== u.uid) return;
+      if(!votes.some(x => x.uid === u.uid)){ nudgeShow('match', 'Ya está subido el último partido que jugaste', 'Calificar'); return }
+    }
+    const tkey = SNAPS.length ? SNAPS[SNAPS.length-1].d : '';
+    if((nd.v || 0) >= 2 && nd.t !== tkey){
+      const tl = await B.tierlists(); if(AUTH.user?.uid !== u.uid) return;
+      if(!tl.some(x => x.uid === u.uid)) nudgeShow('tier', 'Todavía no votaste en la tierlist comunitaria', 'Votar');
+    }
+  }catch(e){ console.error('aviso', e) }
+}
+Object.assign(ACTS, {
+  nudge_go(){
+    const k = NUDGE.kind; nudgeHide();
+    if(k === 'match') openMatch(LAST.i);
+    else if(k === 'tier'){ S.tiers.mode = 'mia'; location.hash = 'tiers' }
+    else location.hash = 'cuenta';
+  },
+  nudge_later(){ nudgeHide() },
+  nudge_x(){
+    const k = NUDGE.kind; nudgeHide();
+    if(k === 'login'){ store.set('loginX', Date.now() + 30*864e5); return }
+    const u = AUTH.user; if(!u || !B) return;
+    const nd = NUDGE.mine || {};
+    if(k === 'match') nd.m = LAST.d; else nd.t = SNAPS.length ? SNAPS[SNAPS.length-1].d : '';
+    NUDGE.mine = nd; B.saveMine(u.uid, {nudge:nd}).catch(e => console.error('aviso', e));
+  }
+});
 async function boot(){
   try{
     B = realConfig(CONFIG) ? await firebaseBackend(CONFIG.firebase, CONFIG.admin) : demoBackend();
@@ -1119,9 +1183,9 @@ async function boot(){
       if(u){ try{ AUTH.profile = await B.profile(u.uid) }catch(e){ console.error(e) } }
       AUTH.ready = true; AUTH.error = ''; loadSeen(); if(NT.open) renderNotices();
       if(u?.admin) data('pending', () => B.pending());
-      render();
+      render(); nudgeHide(); NUDGE.ran = false; tryNudge();
     });
-    loadMatches(); loadTiers(); loadNotices();
+    loadMatches().finally(() => { NUDGE.mok = true; tryNudge() }); loadTiers(); loadNotices();
   }catch(e){ console.error(e); AUTH.ready = true; AUTH.error = 'No se pudo conectar con el servicio de ingreso. Revisá tu conexión y recargá la página.'; B = null; render() }
 }
 
