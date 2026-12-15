@@ -115,6 +115,17 @@ select,input[type=date],input[type=text],input[type=search],input[type=number]{w
 .list{list-style:none;margin:0;padding:0}
 .list li{display:grid;grid-template-columns:minmax(0,1fr) 46px 56px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
 .list li b{text-align:right}
+.prow{list-style:none;padding:6px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:72px 1fr;gap:6px;align-items:center}
+.prow .chips{flex-wrap:nowrap;gap:4px}
+.prow .chip{padding:7px 8px;font-size:13px;min-height:0}
+.prow.ok>b{color:var(--pitch)}
+.prow small,.hrow small{color:var(--muted)}
+.plist{list-style:none;margin:0;padding:0}
+.big{font-size:32px;font-weight:800;margin:8px 0 0;color:var(--pitch)}.big small{font-size:15px;font-weight:600;color:var(--muted)}
+.hrow{display:grid;grid-template-columns:70px 1fr auto;gap:8px;width:100%;background:none;border:0;padding:10px 0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.hrow b{text-align:right}
+.list.hist li{display:block;padding:0}
+.btn.danger{background:#9b2c2c;color:#fff;border-color:#9b2c2c}
 .list.kv li{display:block}
 .list.kv li>div{display:flex;justify-content:space-between;gap:8px}
 .list.kv li small{display:block;text-align:left;margin-top:2px}
@@ -455,7 +466,7 @@ const errText = e => { const t = String(e?.code || '') + ' ' + String(e?.message
 
 /* Versión de prueba: guarda todo en este navegador (sirve para ver cómo funciona antes de conectar la nube) */
 function demoBackend(){
-  const KEY = 'caf.demo.db', blank = () => ({profiles:{}, nicks:{}, emails:{}, tierlists:{}, votes:{}, mine:{}, matches:{}, tiers:{}, notices:{}, noticeVotes:{}, activity:{}});
+  const KEY = 'caf.demo.db', blank = () => ({profiles:{}, nicks:{}, emails:{}, tierlists:{}, votes:{}, mine:{}, matches:{}, tiers:{}, notices:{}, noticeVotes:{}, activity:{}, payments:{}});
   let db = blank(), cur = null; const cbs = [];
   try{ const v = localStorage.getItem(KEY); if(v) db = {...blank(), ...JSON.parse(v)}; cur = localStorage.getItem('caf.demo.user') }catch(e){}
   const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(db)) }catch(e){} };
@@ -482,7 +493,9 @@ function demoBackend(){
     async activity(uid){ return clone((db.activity ||= {})[uid] || {}) },
     async activities(){ return Object.entries(db.activity ||= {}).map(([uid,a]) => ({uid, ...clone(a)})) },
     async saveActivity(uid, d){ (db.activity ||= {})[uid] = clone(d); save() },
-    async allVotes(){ return clone(Object.values(db.votes)) },
+    async payments(){ return clone(Object.values(db.payments ||= {})) },
+    async savePayment(d, x){ (db.payments ||= {})[d] = {...clone(x), d}; save() },
+    async deletePayment(d){ delete (db.payments ||= {})[d]; save() },
     async votes(mid){ return clone(Object.values(db.votes).filter(v => v.matchId === mid)) },
     async allVotes(){ return clone(Object.values(db.votes)) },
     async saveVote(mid, uid, d){ db.votes[mid+'__'+uid] = {matchId:mid, uid, ...clone(d)}; save() },
@@ -565,8 +578,10 @@ async function firebaseBackend(cfg, adminEmail){
     saveMine:(uid, patch) => F.setDoc(D('mine', uid), clone(patch), {merge:true}),
     async activity(uid){ const s = await F.getDoc(D('activity', uid)); return s.exists() ? s.data() : {} },
     async activities(){ const s = await F.getDocs(C('activity')); return s.docs.map(withId) },
+    async payments(){ const s = await F.getDocs(C('payments')); return s.docs.map(d => { const {updatedAt, ...x} = d.data(); return x }) },
+    savePayment:(d, x) => F.setDoc(D('payments', d), {...clone(x), d, updatedAt:F.serverTimestamp()}),
+    deletePayment:d => F.deleteDoc(D('payments', d)),
     saveActivity:(uid, d) => F.setDoc(D('activity', uid), {...clone(d), updatedAt:F.serverTimestamp()}, {merge:true}),
-    async allVotes(){ const s = await F.getDocs(C('votes')); return s.docs.map(d => d.data()) },
     async matches(){ const s = await F.getDocs(C('matches')); return s.docs.map(d => { const {updatedAt, ...x} = d.data(); return x }) },
     async tiers(){ const s = await F.getDocs(C('tiers')); return s.docs.map(d => { const {updatedAt, ...x} = d.data(); return x }) },
     saveTier:t => F.setDoc(D('tiers', t.d), {...clone(t), updatedAt:F.serverTimestamp()}),
@@ -780,7 +795,7 @@ function cuentaHTML(){
     ${!p ? nickPicker(c) : ''}${msg}
     <div class="row"><button class="btn" data-act="signout">${demo ? 'Cambiar de usuario' : 'Salir'}</button></div></section>`;
   const tools = demo ? `<details class="card" id="demotools" ${od('demotools')}><summary>Herramientas de demostración</summary><p class="note">Para probar sin esperar a que voten los demás.</p><div class="row"><button class="btn sm" data-act="seed">Cargar votantes de ejemplo</button><button class="btn sm" data-act="reset">Borrar todo lo de prueba</button></div></details>` : '';
-  return demoBox + top + (u.admin ? adminHTML(c) + `<section class="card"><a class="btn primary" href="#datos" style="text-align:center;text-decoration:none">Partidos (tabla y edición)</a><a class="btn" href="#actividad" style="text-align:center;text-decoration:none;margin-top:8px;display:block">Actividad de los chicos</a></section>` : '') + (p ? registroHTML(u) : '') + tools;
+  return demoBox + top + (u.admin ? adminHTML(c) + `<section class="card"><a class="btn primary" href="#datos" style="text-align:center;text-decoration:none">Partidos (tabla y edición)</a><a class="btn" href="#actividad" style="text-align:center;text-decoration:none;margin-top:8px;display:block">Actividad de los chicos</a><a class="btn" href="#cancha" style="text-align:center;text-decoration:none;margin-top:8px;display:block">División de la cancha</a></section>` : '') + (p ? registroHTML(u) : '') + tools;
 }
 
 /* ---------- acciones de cuenta y votos ---------- */
@@ -1132,12 +1147,89 @@ function updateBadge(){
   b.hidden = !n; b.textContent = n;
   const h = document.getElementById('hbadge'); if(h){ h.hidden = !n; h.textContent = n }
 }
+/* ---------- división de la cancha (solo el administrador) ---------- */
+const CJ = {init:false, d:'', total:'', n:null, names:[], paid:{}, gname:'', msg:'', err:false, confirm:false};
+const money = v => '$ ' + Math.round(v).toLocaleString('es-AR');
+const payList = () => { const c = CACHE.payments; return c && Array.isArray(c.v) ? c.v : null };
+function cjLoad(d){
+  const doc = (payList() || []).find(x => x.d === d), m = M.find(x => x.d === d);
+  Object.assign(CJ, {d, gname:'', confirm:false, msg:'', err:false,
+    total: doc ? String(doc.total) : String([...(payList() || [])].sort((a,b) => b.d.localeCompare(a.d))[0]?.total || ''), n: doc && Number.isInteger(doc.n) ? doc.n : null,
+    names: doc ? [...doc.names] : m ? [...m.a, ...m.b] : [], paid: doc ? {...doc.paid} : {}});
+}
+const cjExempt = () => CJ.names.filter(n => CJ.paid[n] === 'x').length;
+const cjN = () => Math.max(1, CJ.n ?? CJ.names.length - cjExempt());
+const cjTotal = () => Math.max(0, Math.floor(+String(CJ.total).replace(/\D/g, '')) || 0);
+const cjPer = () => Math.ceil(cjTotal() / cjN());
+const docStats = x => { const n = Math.max(1, x.n ?? x.names.length - x.names.filter(k => x.paid[k] === 'x').length), per = Math.ceil(x.total / n);
+  return {per, owe:x.names.filter(k => !x.paid[k])} };
+async function cjSave(){
+  if(!cjTotal() || !CJ.names.length){ CJ.msg = ''; render(); return }
+  const doc = {d:CJ.d, total:cjTotal(), n:CJ.n, names:[...CJ.names], paid:{...CJ.paid}};
+  try{
+    await B.savePayment(CJ.d, doc);
+    const c = CACHE.payments; if(c && Array.isArray(c.v)){ const i = c.v.findIndex(x => x.d === doc.d); if(i >= 0) c.v[i] = doc; else c.v.push(doc) }
+    CJ.msg = 'Guardado ✓'; CJ.err = false;
+  }catch(e){ console.error(e); CJ.msg = 'No se pudo guardar. Revisá tu conexión o las reglas de Firebase.'; CJ.err = true }
+  render();
+}
+function canchaHTML(){
+  const back = `<div class="row between"><h2>División de la cancha</h2><a class="lnk" href="#cuenta">← Cuenta</a></div>`;
+  if(!AUTH.ready || !B) return loadingCard('División de la cancha');
+  if(!AUTH.user?.admin) return `<section class="card"><h2>División de la cancha</h2><p class="note">Solo para el administrador.</p></section>`;
+  const pays = data('payments', () => B.payments());
+  if(pays === undefined) return loadingCard('División de la cancha');
+  if(pays === null) return errorCard('División de la cancha');
+  if(!CJ.init){ CJ.init = true; cjLoad(todayISO()) }
+  const per = cjPer(), n = cjN(), total = cjTotal(), auto = CJ.n == null;
+  const sorted = [...CJ.names].sort((a,b) => a.localeCompare(b, 'es'));
+  const pool = [...new Set([...PLAYERS, ...CJ.names])].sort((a,b) => a.localeCompare(b, 'es'));
+  const paying = CJ.names.filter(k => CJ.paid[k] !== 'x'), done = paying.filter(k => CJ.paid[k]);
+  const cash = CJ.names.filter(k => CJ.paid[k] === 'e').length * per, tr = CJ.names.filter(k => CJ.paid[k] === 't').length * per;
+  const got = cash + tr, owed = (paying.length - done.length) * per;
+  const row = k => { const v = CJ.paid[k], b = (t, l) => `<button class="chip" data-act="cjpay" data-v="${esc(k)}|${t}" aria-pressed="${v === t}">${l}</button>`;
+    return `<li class="prow${v ? ' ok' : ''}"><b>${esc(cap(k))}</b><div class="chips">${b('e','Efectivo')}${b('t','Transf.')}${b('x','No paga')}</div></li>` };
+  const hist = [...pays].sort((a,b) => b.d.localeCompare(a.d)).slice(0, 8).map(x => { const st = docStats(x); return `<li><button class="hrow" data-act="cjopen" data-v="${esc(x.d)}"><span>${fecha(x.d)}</span><b>${money(x.total)}</b><small>${st.owe.length ? 'faltan ' + st.owe.length : 'completo ✓'}</small></button></li>` }).join('');
+  const last = M[M.length-1], hint = !CJ.names.length && last && last.d !== CJ.d ? `<button class="btn sm" data-act="cjopen" data-v="${last.d}">Usar los del último partido (${fecha(last.d)})</button>` : '';
+  return back + `<section class="card"><h3>1 · La cancha</h3>
+    <div class="row"><label class="field">Fecha<input type="date" id="cjdate" value="${esc(CJ.d)}"></label>
+    <label class="field">Cuánto sale<input type="text" inputmode="numeric" id="cjtotal" placeholder="$ 0" value="${total ? total : ''}"></label></div>
+    <div class="row between"><span class="note">Se divide entre</span><span class="stepper"><button data-act="cjstep" data-v="-1" aria-label="Menos">−</button><output>${n}</output><button data-act="cjstep" data-v="1" aria-label="Más">+</button></span></div>
+    ${auto ? `<p class="note">Automático: los que juegan${cjExempt() ? ', sin los que no pagan' : ''}.</p>` : ''}
+    ${total ? `<p class="big">${money(per)} <small>cada uno</small></p>${per*n !== total ? `<p class="note">Redondeado para arriba: sobran ${money(per*n - total)}.</p>` : ''}` : ''}</section>
+    <section class="card"><h3>2 · Quiénes juegan</h3>
+    <div class="chips">${pool.map(k => `<button class="chip" data-act="cjtoggle" data-v="${esc(k)}" aria-pressed="${CJ.names.includes(k)}">${esc(cap(k))}</button>`).join('')}</div>
+    <div class="row"><label class="field">Otra persona<input type="text" id="cjguest" maxlength="30" placeholder="Nombre" value="${esc(CJ.gname)}"></label><button class="btn" data-act="cjguest">Agregar</button></div>${hint}</section>
+    <section class="card"><div class="row between"><h3>3 · Quién pagó</h3><span class="tag">${done.length} de ${paying.length}</span></div>
+    ${CJ.names.length ? `<div class="bar" aria-hidden="true"><i style="width:${paying.length ? Math.round(100*done.length/paying.length) : 0}%"></i></div>
+    <p class="note">Cobrado ${money(got)} (efectivo ${money(cash)} · transferencia ${money(tr)}) · Falta ${money(owed)}</p>
+    <ul class="plist">${sorted.map(row).join('')}</ul>` : '<p class="note">Elegí quiénes juegan para empezar.</p>'}
+    <p class="note ${CJ.err ? 'err' : ''}" role="status">${CJ.msg || (total && CJ.names.length ? '' : 'Se guarda solo cuando ponés cuánto sale y al menos una persona.')}</p>
+    ${pays.some(x => x.d === CJ.d) ? (CJ.confirm ? `<div class="row"><button class="btn sm danger" data-act="cjdel">Sí, borrar</button><button class="btn sm" data-act="cjnodel">Cancelar</button></div>` : `<div class="row"><button class="btn sm" data-act="cjdelask">Borrar esta división</button></div>`) : ''}</section>
+    ${hist ? `<section class="card"><h3>Anteriores</h3><ul class="list hist">${hist}</ul></section>` : ''}`;
+}
+Object.assign(ACTS, {
+  eqmatch(){ const t = S.equipos.teams; if(!t) return; Object.assign(LD, {open:true, orig:null, d:todayISO(), st:{}, ga:'', gb:'', gname:'', msg:'', err:false, confirm:null}); t[0].forEach(n => LD.st[n] = 1); t[1].forEach(n => LD.st[n] = 2); location.hash = 'datos'; window.scrollTo(0, 0) },
+  eqpay(){ const t = S.equipos.teams; if(!t) return; CJ.init = true; cjLoad(todayISO()); if(!CJ.names.length || !payList()?.some(x => x.d === CJ.d)) CJ.names = [...t[0], ...t[1]]; location.hash = 'cancha'; window.scrollTo(0, 0) },
+  cjopen(d){ cjLoad(d); window.scrollTo(0, 0) },
+  cjtoggle(k){ const i = CJ.names.indexOf(k); if(i >= 0){ CJ.names.splice(i, 1); delete CJ.paid[k] } else CJ.names.push(k); CJ.msg = ''; cjSave() },
+  cjguest(){ const k = CJ.gname.trim().toLowerCase().replace(/\s+/g, ' '); if(k && k.length <= 30 && !CJ.names.includes(k) && CJ.names.length < 60) CJ.names.push(k); CJ.gname = ''; cjSave() },
+  cjpay(v){ const [k, t] = v.split('|'); if(CJ.paid[k] === t) delete CJ.paid[k]; else CJ.paid[k] = t; cjSave() },
+  cjstep(v){ const n = Math.min(100, Math.max(1, cjN() + +v)); CJ.n = n === Math.max(1, CJ.names.length - cjExempt()) ? null : n; cjSave() },
+  cjdelask(){ CJ.confirm = true },
+  cjnodel(){ CJ.confirm = false },
+  async cjdel(){
+    try{ await B.deletePayment(CJ.d); const c = CACHE.payments; if(c && Array.isArray(c.v)) c.v = c.v.filter(x => x.d !== CJ.d); const d = CJ.d; cjLoad(d); CJ.names = []; CJ.total = ''; CJ.msg = 'Borrada.' }
+    catch(e){ console.error(e); CJ.msg = 'No se pudo borrar.'; CJ.err = true }
+  }
+});
+
 /* ---------- actividad (solo la ve el administrador) ---------- */
 const ACT = {uid:null, ready:false, tabs:{}, visits:0, first:0, key:null, dirty:false, idle:Date.now(), failed:false};
 const actKey = () => {
   if(NT.open) return 'campanita';
   if(!sheet.hidden) return 'partido';
-  const c = current(); if(c === 'datos' || c === 'actividad') return null;
+  const c = current(); if(c === 'datos' || c === 'actividad' || c === 'cancha') return null;
   return c === 'tiers' ? 'tiers_' + S.tiers.mode : c;
 };
 function actFlush(){
@@ -1365,6 +1457,7 @@ const VIEWS = {
 
   datos(){ return datosHTML() },
   actividad(){ return actividadHTML() },
+  cancha(){ return canchaHTML() },
 
   cuenta(){ return cuentaHTML() },
 
@@ -1380,6 +1473,7 @@ const VIEWS = {
         <button class="btn" type="submit">Agregar</button></form></details>
       <div class="row actions"><button class="btn primary" data-act="build" ${n<2?'disabled':''}>Armar equipos parejos</button><button class="btn" data-act="clear">Limpiar</button></div></section>
     ${teamsUI()}
+    ${S.equipos.teams && AUTH.user?.admin ? `<section class="card"><div class="row"><button class="btn primary" data-act="eqmatch">Anotar el partido</button><button class="btn" data-act="eqpay">Dividir la cuenta</button></div></section>` : ''}
     <p class="note">Usa la tierlist oficial. Tocá un nombre dentro de un equipo para pasarlo al otro.</p>`;
   }
 };
@@ -1511,7 +1605,7 @@ function render(){
   const c = current(), y = window.scrollY;
   view.innerHTML = VIEWS[c]();
   if(REVEAL && c !== 'inicio'){ REVEAL = false; revealView() }
-  document.querySelectorAll('nav a').forEach(a => a.getAttribute('href') === '#'+(c === 'datos' || c === 'actividad' ? 'cuenta' : c) ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current'));
+  document.querySelectorAll('nav a').forEach(a => a.getAttribute('href') === '#'+(['datos','actividad','cancha'].includes(c) ? 'cuenta' : c) ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current'));
   if(c === 'tiers') drawChart();
   updateBadge();
   window.scrollTo(0, y);
@@ -1549,6 +1643,8 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
   if(e.target.id === 'lddate'){ LD.d = e.target.value; render(); return }
   if(e.target.id === 'ofmonth'){ OF.d = e.target.value; render(); return }
+  if(e.target.id === 'cjdate'){ if(e.target.value) cjLoad(e.target.value); render(); return }
+  if(e.target.id === 'cjtotal'){ CJ.total = e.target.value; cjSave(); return }
   const k = e.target.dataset.change; if(!k) return;
   const v = e.target.value, c = current();
   if(k === 'from' || k === 'to'){ const [f,t] = displayRange(S[c].range); S[c].range = {key:'custom', from:k==='from'?v:f, to:k==='to'?v:t}; if('n' in S[c]) S[c].n = 6 }
@@ -1568,6 +1664,8 @@ document.addEventListener('input', e => {
   else if(t.id === 'ldga') LD.ga = t.value;
   else if(t.id === 'ldgb') LD.gb = t.value;
   else if(t.id === 'ldguest') LD.gname = t.value;
+  else if(t.id === 'cjguest') CJ.gname = t.value;
+  else if(t.id === 'cjtotal') CJ.total = t.value;
 });
 document.addEventListener('toggle', e => { if(e.target.id) OPEN[e.target.id] = e.target.open }, true);
 document.addEventListener('error', e => { if(e.target.tagName === 'IMG') e.target.remove() }, true);
