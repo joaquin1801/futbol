@@ -115,6 +115,9 @@ select,input[type=date],input[type=text],input[type=search],input[type=number]{w
 .list{list-style:none;margin:0;padding:0}
 .list li{display:grid;grid-template-columns:minmax(0,1fr) 46px 56px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
 .list li b{text-align:right}
+.list.kv li{display:block}
+.list.kv li>div{display:flex;justify-content:space-between;gap:8px}
+.list.kv li small{display:block;text-align:left;margin-top:2px}
 .list li small{color:var(--muted);text-align:right}
 details.fold{margin:10px 0}
 details.fold.sm{margin:6px 0}
@@ -394,6 +397,7 @@ const S = {
   versus:{range:{key:'all'}, a:'joaco', b:'meaglia', juntos:false, contra:false},
   tiers:{mode:'oficial', vsel:[], sel:['nico','kraj','eze','maquina','dylan']},
   cuenta:{pick:null, chooser:false, confirm:null, msg:'', err:false, busy:false},
+  actividad:{sort:'old', nov:false},
   equipos:{...{sel:[], guests:[], teams:null, alt:0, q:''}, ...store.get('equipos', {})}
 };
 const saveTeams = () => { const {q, ...rest} = S.equipos; store.set('equipos', rest) };
@@ -451,7 +455,7 @@ const errText = e => { const t = String(e?.code || '') + ' ' + String(e?.message
 
 /* Versión de prueba: guarda todo en este navegador (sirve para ver cómo funciona antes de conectar la nube) */
 function demoBackend(){
-  const KEY = 'caf.demo.db', blank = () => ({profiles:{}, nicks:{}, emails:{}, tierlists:{}, votes:{}, mine:{}, matches:{}, tiers:{}, notices:{}, noticeVotes:{}});
+  const KEY = 'caf.demo.db', blank = () => ({profiles:{}, nicks:{}, emails:{}, tierlists:{}, votes:{}, mine:{}, matches:{}, tiers:{}, notices:{}, noticeVotes:{}, activity:{}});
   let db = blank(), cur = null; const cbs = [];
   try{ const v = localStorage.getItem(KEY); if(v) db = {...blank(), ...JSON.parse(v)}; cur = localStorage.getItem('caf.demo.user') }catch(e){}
   const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(db)) }catch(e){} };
@@ -474,7 +478,11 @@ function demoBackend(){
     async pending(){ return Object.entries(db.profiles).filter(([,p]) => p.status === 'pending').map(([uid,p]) => ({uid, ...clone(p), email:db.emails[uid] || ''})) },
     async decide(r, ok){ if(ok) db.profiles[r.uid].status = 'approved'; else { delete db.profiles[r.uid]; delete db.nicks[r.nick]; delete db.emails[r.uid] } save() },
     async tierlists(){ return Object.entries(db.tierlists).map(([uid,t]) => ({uid, ...clone(t)})) },
-    async saveTierlist(uid, d){ db.tierlists[uid] = clone(d); save() },
+    async saveTierlist(uid, d){ db.tierlists[uid] = {...clone(d), updatedAt:Date.now()}; save() },
+    async activity(uid){ return clone((db.activity ||= {})[uid] || {}) },
+    async activities(){ return Object.entries(db.activity ||= {}).map(([uid,a]) => ({uid, ...clone(a)})) },
+    async saveActivity(uid, d){ (db.activity ||= {})[uid] = clone(d); save() },
+    async allVotes(){ return clone(Object.values(db.votes)) },
     async votes(mid){ return clone(Object.values(db.votes).filter(v => v.matchId === mid)) },
     async allVotes(){ return clone(Object.values(db.votes)) },
     async saveVote(mid, uid, d){ db.votes[mid+'__'+uid] = {matchId:mid, uid, ...clone(d)}; save() },
@@ -498,7 +506,8 @@ function demoBackend(){
         const uid = 'seed-'+nick; if(db.nicks[nick] && db.nicks[nick] !== uid) return;
         db.nicks[nick] = uid; db.profiles[uid] = {nick, name:nick[0].toUpperCase()+nick.slice(1)+' (ejemplo)', photo:'', status:'approved'};
         const scores = {}; for(const p of PLAYERS){ if(p !== nick && TIER[p] != null && R() < .8) scores[p] = qz(TIER[p] + (R()-.5)*2.5, .25) }
-        db.tierlists[uid] = {scores, anon:k % 2 === 1};
+        db.tierlists[uid] = {scores, anon:k % 2 === 1, updatedAt:Date.now() - (k+1)*5*864e5};
+        (db.activity ||= {})[uid] = k === 5 ? undefined : {visits:3+k*4, first:Date.now()-40*864e5, last:Date.now() - (k*2.5+0.3)*864e5, tabs:{tabla:{s:200+k*40,n:6+k}, tiers_mia:{s:90+k*70,n:2+k}, tiers_comunidad:{s:60,n:3}, jugador:{s:120,n:4}}}; if(!db.activity[uid]) delete db.activity[uid];
         for(const m of M.slice(-4)){ if(!res(m, nick)) continue; const sc = {};
           for(const p of [...m.A, ...m.B]) if(p !== nick && IS_PLAYER.has(p) && R() < .85) sc[p] = qz(4.5 + R()*5, .5);
           db.votes[m.d+'__'+uid] = {matchId:m.d, uid, anon:k % 3 === 0, scores:sc} }
@@ -554,6 +563,10 @@ async function firebaseBackend(cfg, adminEmail){
     saveVote:(mid, uid, d) => F.setDoc(D('votes', mid+'__'+uid), {matchId:mid, uid, ...clone(d), updatedAt:F.serverTimestamp()}),
     async mine(uid){ const s = await F.getDoc(D('mine', uid)); return s.exists() ? s.data() : {} },
     saveMine:(uid, patch) => F.setDoc(D('mine', uid), clone(patch), {merge:true}),
+    async activity(uid){ const s = await F.getDoc(D('activity', uid)); return s.exists() ? s.data() : {} },
+    async activities(){ const s = await F.getDocs(C('activity')); return s.docs.map(withId) },
+    saveActivity:(uid, d) => F.setDoc(D('activity', uid), {...clone(d), updatedAt:F.serverTimestamp()}, {merge:true}),
+    async allVotes(){ const s = await F.getDocs(C('votes')); return s.docs.map(d => d.data()) },
     async matches(){ const s = await F.getDocs(C('matches')); return s.docs.map(d => { const {updatedAt, ...x} = d.data(); return x }) },
     async tiers(){ const s = await F.getDocs(C('tiers')); return s.docs.map(d => { const {updatedAt, ...x} = d.data(); return x }) },
     saveTier:t => F.setDoc(D('tiers', t.d), {...clone(t), updatedAt:F.serverTimestamp()}),
@@ -767,7 +780,7 @@ function cuentaHTML(){
     ${!p ? nickPicker(c) : ''}${msg}
     <div class="row"><button class="btn" data-act="signout">${demo ? 'Cambiar de usuario' : 'Salir'}</button></div></section>`;
   const tools = demo ? `<details class="card" id="demotools" ${od('demotools')}><summary>Herramientas de demostración</summary><p class="note">Para probar sin esperar a que voten los demás.</p><div class="row"><button class="btn sm" data-act="seed">Cargar votantes de ejemplo</button><button class="btn sm" data-act="reset">Borrar todo lo de prueba</button></div></details>` : '';
-  return demoBox + top + (u.admin ? adminHTML(c) + `<section class="card"><a class="btn primary" href="#datos" style="text-align:center;text-decoration:none">Partidos (tabla y edición)</a></section>` : '') + (p ? registroHTML(u) : '') + tools;
+  return demoBox + top + (u.admin ? adminHTML(c) + `<section class="card"><a class="btn primary" href="#datos" style="text-align:center;text-decoration:none">Partidos (tabla y edición)</a><a class="btn" href="#actividad" style="text-align:center;text-decoration:none;margin-top:8px;display:block">Actividad de los chicos</a></section>` : '') + (p ? registroHTML(u) : '') + tools;
 }
 
 /* ---------- acciones de cuenta y votos ---------- */
@@ -782,7 +795,7 @@ const ACTS = {
   async claim(){
     const c = S.cuenta, nick = c.pick; if(!nick || c.busy) return;
     c.busy = true; c.msg = ''; render();
-    try{ await B.claim(AUTH.user, nick); AUTH.profile = await B.profile(AUTH.user.uid); c.pick = null; bust('taken','approved','pending') }
+    try{ await B.claim(AUTH.user, nick); AUTH.profile = await B.profile(AUTH.user.uid); c.pick = null; bust('taken','approved','pending'); actStart(AUTH.user) }
     catch(e){ console.error(e); bust('taken'); c.pick = null; c.err = true; c.msg = 'Ese apodo ya lo eligió otra persona, o no se pudo guardar. Elegí otro o probá de nuevo.' }
     c.busy = false;
   },
@@ -1119,6 +1132,89 @@ function updateBadge(){
   b.hidden = !n; b.textContent = n;
   const h = document.getElementById('hbadge'); if(h){ h.hidden = !n; h.textContent = n }
 }
+/* ---------- actividad (solo la ve el administrador) ---------- */
+const ACT = {uid:null, ready:false, tabs:{}, visits:0, first:0, key:null, dirty:false, idle:Date.now(), failed:false};
+const actKey = () => {
+  if(NT.open) return 'campanita';
+  if(!sheet.hidden) return 'partido';
+  const c = current(); if(c === 'datos' || c === 'actividad') return null;
+  return c === 'tiers' ? 'tiers_' + S.tiers.mode : c;
+};
+function actFlush(){
+  if(!ACT.uid || !ACT.ready || !ACT.dirty || ACT.failed || !B) return;
+  ACT.dirty = false;
+  B.saveActivity(ACT.uid, {visits:ACT.visits, first:ACT.first, last:Date.now(), tabs:ACT.tabs}).catch(e => { console.error('actividad', e); ACT.failed = true });
+}
+async function actStart(u){
+  actFlush();
+  Object.assign(ACT, {uid:u.uid, ready:false, failed:false, tabs:{}, visits:0, first:0, key:null, dirty:false});
+  try{
+    const a = await B.activity(u.uid); if(ACT.uid !== u.uid) return;
+    ACT.tabs = a.tabs && typeof a.tabs === 'object' ? a.tabs : {}; ACT.visits = Math.floor(+a.visits || 0); ACT.first = +a.first || Date.now();
+    if(!sess.get('caf.actv')){ sess.set('caf.actv', '1'); ACT.visits++; ACT.dirty = true }
+    ACT.ready = true; actFlush();
+  }catch(e){ console.error('actividad', e) }
+}
+setInterval(() => {
+  if(!ACT.ready || document.hidden || Date.now() - ACT.idle > 90000){ ACT.key = null; return }
+  const k = actKey(); if(!k){ ACT.key = null; return }
+  const t = ACT.tabs[k] ||= {s:0, n:0};
+  if(k !== ACT.key){ ACT.key = k; t.n++ }
+  t.s++; ACT.dirty = true;
+}, 1000);
+setInterval(actFlush, 60000);
+['pointerdown','keydown','scroll','touchstart'].forEach(ev => addEventListener(ev, () => { ACT.idle = Date.now() }, {passive:true, capture:true}));
+document.addEventListener('visibilitychange', () => { if(document.hidden) actFlush() });
+addEventListener('pagehide', actFlush);
+
+const ACT_LBL = {inicio:'Inicio', tabla:'Tabla', jugador:'Jugadores', equipos:'Equipos', cuenta:'Cuenta', campanita:'Campanita', partido:'Calificar partido', tiers_oficial:'Tiers · Oficial', tiers_comunidad:'Tiers · Comunidad', tiers_mia:'Tiers · Mi tierlist', tiers_evolucion:'Tiers · Evolución'};
+const tms = x => x && typeof x.toMillis === 'function' ? x.toMillis() : (+x || 0);
+const fmtT = sec => sec < 90 ? `${Math.round(sec)} s` : sec < 5400 ? `${Math.round(sec/60)} min` : `${(sec/3600).toFixed(1).replace('.',',')} h`;
+const dayN = ms => Math.floor((ms - new Date(ms).getTimezoneOffset()*6e4) / 864e5);
+const ago = ms => { if(!ms) return 'sin registro'; const d = dayN(Date.now()) - dayN(ms); return d <= 0 ? 'hoy' : d === 1 ? 'ayer' : d < 14 ? `hace ${d} días` : d < 60 ? `hace ${Math.round(d/7)} semanas` : `hace ${Math.round(d/30)} meses` };
+const dmy = ms => new Date(ms).toLocaleDateString('es-AR', {day:'numeric', month:'numeric', year:'2-digit'});
+function actividadHTML(){
+  if(!AUTH.ready || !B) return loadingCard('Actividad');
+  if(!AUTH.user?.admin) return `<section class="card"><h2>Actividad</h2><p class="note">Solo para el administrador.</p></section>`;
+  const s = S.actividad, head = `<div class="row between"><h2>Actividad</h2><button class="btn sm" data-act="actrefresh">Actualizar</button></div>`;
+  const act = data('activity', () => B.activities()), ap = data('approved', () => B.approved()), tl = data('tierlists', () => B.tierlists()), vs = data('allvotes', () => B.allVotes()), nv = data('nvotes', () => B.noticeVotes());
+  if([act, ap, tl, vs, nv].some(x => x === undefined)) return loadingCard('Actividad');
+  if([act, ap, tl, vs, nv].some(x => x === null)) return errorCard('Actividad');
+  const asks = (NT.list || []).filter(n => n.t === 'poll' || n.t === 'raffle'), askIds = new Set(asks.map(n => n.id));
+  let rows = ap.map(a => {
+    const x = act.find(y => y.uid === a.uid) || {}, t = tl.find(y => y.uid === a.uid), tt = t ? tms(t.updatedAt) : 0;
+    const tabs = Object.entries(x.tabs || {}).map(([k,v]) => [k, +v?.s || 0, +v?.n || 0]).filter(z => z[1] > 0).sort((p,q) => q[1] - p[1]);
+    return {a, last:+x.last || 0, visits:+x.visits || 0, first:+x.first || 0, voted:!!t, tt, rated:vs.filter(v => v.uid === a.uid).length,
+      answered:nv.filter(v => v.uid === a.uid && askIds.has(v.noticeId) && (v.joined || (v.choices || []).length)).length, tabs, total:tabs.reduce((m,z) => m + z[1], 0)};
+  });
+  const nov = rows.filter(r => !r.voted).length;
+  if(s.nov) rows = rows.filter(r => !r.voted);
+  rows.sort(s.sort === 'visits' ? (p,q) => q.visits - p.visits || q.last - p.last : s.sort === 'time' ? (p,q) => q.total - p.total : (p,q) => p.last - q.last || p.a.nick.localeCompare(q.a.nick));
+  const sortChip = (k,l) => `<button class="chip" data-act="sort" data-v="${k}" aria-pressed="${s.sort === k}">${l}</button>`;
+  const cards = rows.map(r => `<section class="card">
+    <div class="row between"><h3>${esc(cap(r.a.nick))}</h3><span class="tag">${r.last ? `entró ${ago(r.last)}` : 'sin registro'}</span></div>
+    <ul class="list kv">
+      <li><div><span>Visitas</span><b>${r.visits || '—'}</b></div>${r.first ? `<small>desde ${dmy(r.first)}</small>` : ''}</li>
+      <li><div><span>Tierlist</span><b>${r.voted ? (r.tt ? dmy(r.tt) : 'votó') : 'no votó'}</b></div>${r.voted && r.tt ? `<small>${ago(r.tt)}</small>` : ''}</li>
+      <li><div><span>Partidos calificados</span><b>${r.rated}</b></div></li>
+      <li><div><span>Campanita</span><b>${r.answered} de ${asks.length}</b></div></li>
+      ${r.total ? `<li><div><span>Tiempo en la página</span><b>${fmtT(r.total)}</b></div><small>${r.tabs.slice(0,3).map(z => `${ACT_LBL[z[0]] || z[0]} ${fmtT(z[1])}`).join(' · ')}</small></li>` : ''}
+    </ul></section>`).join('');
+  const agg = {}; for(const x of act) for(const [k,v] of Object.entries(x.tabs || {})){ const o = agg[k] ||= {s:0, n:0, u:0}; o.s += +v?.s || 0; o.n += +v?.n || 0; if((+v?.s || 0) > 0) o.u++ }
+  const keys = Object.keys(agg).sort((p,q) => agg[q].s - agg[p].s), tot = keys.reduce((m,k) => m + agg[k].s, 0) || 1;
+  const usage = keys.length ? `<section class="card"><h3>Pestañas más usadas</h3><p class="note">Tiempo total, tiempo por entrada y cuánta gente la usó. Solo cuenta con la página abierta y activa, y desde que existe este registro.</p>
+    <ul class="list kv">${keys.map(k => `<li><div><span>${esc(ACT_LBL[k] || k)}</span><b>${fmtT(agg[k].s)}</b></div><small>${agg[k].n ? fmtT(agg[k].s/agg[k].n) + ' por entrada' : ''} · ${agg[k].u} ${agg[k].u === 1 ? 'persona' : 'personas'} · ${Math.round(100*agg[k].s/tot)}%</small></li>`).join('')}</ul></section>`
+    : `<section class="card"><h3>Pestañas más usadas</h3><p class="note">Todavía no hay datos. Se empiezan a juntar cuando los chicos abren la versión nueva.</p></section>`;
+  return head + `<div class="chips">${sortChip('old','Hace más que no entra')}${sortChip('visits','Más visitas')}${sortChip('time','Más tiempo')}</div>
+    <div class="chips"><button class="chip" data-act="actnov" aria-pressed="${s.nov}">Sin votar tierlist (${nov})</button></div>
+    ${cards || '<section class="card"><p class="note">Nadie por acá.</p></section>'}${usage}
+    <p class="note">Solo se registra a quienes ingresaron con Google. Las visitas sin sesión no se pueden identificar.</p>`;
+}
+Object.assign(ACTS, {
+  actnov(){ S.actividad.nov = !S.actividad.nov },
+  actrefresh(){ bust('activity','allvotes','tierlists','nvotes','approved'); NT.list && loadNotices() }
+});
+
 /* ---------- avisos (recordatorios) ---------- */
 const NUDGE = {ran:false, kind:'', mine:null};
 const sess = {get:k => { try{ return sessionStorage.getItem(k) }catch(e){ return null } }, set:(k,v) => { try{ sessionStorage.setItem(k,v) }catch(e){} }};
@@ -1183,7 +1279,7 @@ async function boot(){
       if(u){ try{ AUTH.profile = await B.profile(u.uid) }catch(e){ console.error(e) } }
       AUTH.ready = true; AUTH.error = ''; loadSeen(); if(NT.open) renderNotices();
       if(u?.admin) data('pending', () => B.pending());
-      render(); nudgeHide(); NUDGE.ran = false; tryNudge();
+      render(); nudgeHide(); NUDGE.ran = false; tryNudge(); if(u && AUTH.profile) actStart(u); else { actFlush(); ACT.uid = null; ACT.ready = false }
     });
     loadMatches().finally(() => { NUDGE.mok = true; tryNudge() }); loadTiers(); loadNotices();
   }catch(e){ console.error(e); AUTH.ready = true; AUTH.error = 'No se pudo conectar con el servicio de ingreso. Revisá tu conexión y recargá la página.'; B = null; render() }
@@ -1268,6 +1364,7 @@ const VIEWS = {
   },
 
   datos(){ return datosHTML() },
+  actividad(){ return actividadHTML() },
 
   cuenta(){ return cuentaHTML() },
 
@@ -1414,7 +1511,7 @@ function render(){
   const c = current(), y = window.scrollY;
   view.innerHTML = VIEWS[c]();
   if(REVEAL && c !== 'inicio'){ REVEAL = false; revealView() }
-  document.querySelectorAll('nav a').forEach(a => a.getAttribute('href') === '#'+(c === 'datos' ? 'cuenta' : c) ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current'));
+  document.querySelectorAll('nav a').forEach(a => a.getAttribute('href') === '#'+(c === 'datos' || c === 'actividad' ? 'cuenta' : c) ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current'));
   if(c === 'tiers') drawChart();
   updateBadge();
   window.scrollTo(0, y);
