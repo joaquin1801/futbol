@@ -404,7 +404,7 @@ const valid = (v,d) => IS_PLAYER.has(v) ? v : d;
 const S = {
   inicio:{},
   tabla:{range:{key:LAST.d.slice(0,4)}, min:10, sort:'w'},
-  jugador:{range:{key:'all'}, min:4, p:valid(store.get('player'), mostPlayed[0]), vista:'cal', n:6, cmp:false},
+  jugador:{range:{key:LAST.d.slice(0,4)}, min:4, p:valid(store.get('player'), mostPlayed[0]), vista:'cal', n:6, cmp:false},
   versus:{range:{key:'all'}, a:'joaco', b:'meaglia', juntos:false, contra:false},
   tiers:{mode:'oficial', vsel:[], sel:['nico','kraj','eze','maquina','dylan']},
   cuenta:{pick:null, chooser:false, confirm:null, msg:'', err:false, busy:false},
@@ -1447,7 +1447,7 @@ const VIEWS = {
     if(s.mode === 'oficial'){
       const cur = SNAPS[SNAPS.length-1], prev = SNAPS[SNAPS.length-2], bands = {};
       Object.entries(TIER).sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0])).forEach(([p,v]) => (bands[Math.floor(v*2)/2] ||= []).push([p,v]));
-      return tabs + `<section class="card"><div class="row between"><h2>Tierlist oficial</h2><span class="tag">${mesLabel(cur.d)}</span></div><p class="note">Los puntajes de la tierlist OFICIAL cambian segun cuantos partidos ganados tuvo ultimamente un jugador.</p>${prev ? `<p class="note">▲▼ marcan cambios desde la versión de <b>${mesLabel(prev.d).toUpperCase()}</b>.</p>` : ''}<div>${Object.keys(bands).sort((a,b) => b-a).map(k => `<div class="tier"><b>${num(k)}</b><div>${bands[k].map(([p,v]) => { const old = prev?.scores[p]; const d = old == null || old === v ? '' : v > old ? '<span class="up" aria-label="subió">▲</span>' : '<span class="down" aria-label="bajó">▼</span>'; return `<button class="chip" data-act="open" data-v="${esc(p)}">${cap(p)}<small>${num(v)}</small> ${d}</button>` }).join('')}</div></div>`).join('')}</div></section>` + adminTierHTML();
+      return tabs + `<section class="card"><div class="row between"><h2>Tierlist oficial</h2><span class="tag">${mesLabel(cur.d)}</span></div><p class="note">Los <b>puntajes</b> de cada uno en la <b>TIERLIST OFICIAL</b> cambian con racha de victorias o derrotas</p>${prev ? `<p class="note">▲▼ marcan cambios desde la versión de <b>${mesLabel(prev.d).toUpperCase()}</b>.</p>` : ''}<div>${Object.keys(bands).sort((a,b) => b-a).map(k => `<div class="tier"><b>${num(k)}</b><div>${bands[k].map(([p,v]) => { const old = prev?.scores[p]; const d = old == null || old === v ? '' : v > old ? '<span class="up" aria-label="subió">▲</span>' : '<span class="down" aria-label="bajó">▼</span>'; return `<button class="chip" data-act="open" data-v="${esc(p)}">${cap(p)}<small>${num(v)}</small> ${d}</button>` }).join('')}</div></div>`).join('')}</div></section>` + adminTierHTML();
     }
     return tabs + `<section class="card"><h2>Evolución del puntaje</h2><p class="note">Elegí hasta 5 jugadores.</p>
       <div class="chips">${PLAYERS.filter(p => SNAPS.some(x => x.scores[p] != null)).map(p => { const i = s.sel.indexOf(p); return `<button class="chip" data-act="line" data-v="${esc(p)}" aria-pressed="${i>=0}">${i>=0 ? `<span class="dot" style="background:var(--s${i+1})"></span>` : ''}${cap(p)}</button>` }).join('')}</div></section>
