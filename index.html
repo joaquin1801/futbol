@@ -83,6 +83,7 @@ h3{font:600 17px/1.2 var(--display);margin:0;text-transform:uppercase;letter-spa
 .nxban .cd[data-s=panic]::after{display:none}
 .cd[data-s=live]{color:#7dffb0;animation:nxhot .8s ease-in-out infinite}
 .nxhero:has(.cd[data-s=panic]),.nxban:has(.cd[data-s=panic]){animation:nxalarm 1s ease-in-out infinite}
+.nxban.rv:has(.cd[data-s=panic]){animation:rv .38s cubic-bezier(.2,.7,.3,1) forwards,nxalarm 1s ease-in-out infinite;animation-delay:var(--d,0ms),0ms}
 .prop{border-top:1px solid var(--line);padding:10px 0}.vs.mini{margin:6px 0}.vs.mini .vsc{padding:6px}.vs.mini .vsc li{font-size:13px}.vs.mini .vsm{font-size:18px}
 @keyframes nxcolor{0%{color:#ff4d3a}25%{color:#ffd23f}50%{color:#fff}75%{color:#4cc3ff}100%{color:#ff4d3a}}
 @keyframes nxalarm{0%,100%{box-shadow:0 0 0 0 rgba(255,60,40,0),0 6px 22px rgba(21,51,34,.35)}50%{box-shadow:0 0 0 4px rgba(255,60,40,.6),0 6px 30px rgba(255,60,40,.65)}}
@@ -233,6 +234,7 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 .home a:nth-of-type(5){grid-column:1/-1}
 .home .badge{top:10px;left:auto;right:10px}
 .rv{opacity:0;transform:translateY(-16px);animation:rv .38s cubic-bezier(.2,.7,.3,1) forwards;animation-delay:var(--d,0ms)}
+.nxban.rv{animation:rv .38s cubic-bezier(.2,.7,.3,1) forwards,nxglow 2.4s ease-in-out infinite;animation-delay:var(--d,0ms),0ms}
 @keyframes rv{to{opacity:1;transform:none}}
 .fly{position:fixed;z-index:50;pointer-events:none;transform-origin:0 0;margin:0;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .leaving{opacity:0;transition:opacity .22s ease}
@@ -698,6 +700,8 @@ function receivedBy(nick, votes, approved){
 let B = null, SH = null;
 const AUTH = {ready:false, user:null, profile:null, error:''};
 const TL = {init:false, scores:{}, anon:false, q:'', msg:'', err:false, dirty:false, saving:false};
+// Entrar desde un link con # (#tabla, #equipos…) siempre lleva al inicio
+try{ if(location.hash){ history.replaceState(null, '', location.pathname + location.search) } }catch(e){}
 const CACHE = {}, BUSY = {}, LIVE = ['next', 'nprops', 'tvotes'];
 function cached(key, load, ttl = 45000){
   const c = CACHE[key];
@@ -1316,9 +1320,9 @@ function proximoHTML(){
       out += `<section class="nxhero"><p class="nxk">¡YA ESTÁN LOS EQUIPOS!</p><div class="vs">${col(on.teams[0], 'claro', 'CLARO')}<b class="vsm">VS</b>${col(on.teams[1], 'oscuro', 'OSCURO')}</div>${info}<p class="nxl">Falta</p><p class="nxbig">${cdHTML(on)}</p></section>`;
     }else{
       out += `<section class="nxhero"><p class="nxk">PRÓXIMO PARTIDO</p><p class="nxday">${esc(nxDay(on.d))} · ${esc(on.time)} hs</p>${info}<p class="nxl">Falta</p><p class="nxbig">${cdHTML(on)}</p></section>
-      <section class="card"><div class="row between"><h3>Confirmados</h3><span class="tag">${names.length}</span></div><div class="chips">${names.map(p => `<span class="chip locked" aria-pressed="true">${cap(p)}</span>`).join('')}</div></section>${nxPropsHTML(on)}`;
+      <section class="card"><div class="row between"><h3>Confirmados</h3><span class="tag">${names.length}</span></div>${names.length ? `<div class="chips">${names.map(p => `<span class="chip locked" aria-pressed="true">${cap(p)}</span>`).join('')}</div>` : '<p class="note">Todavía no se confirmaron los jugadores. Vuelvan a mirar más tarde.</p>'}</section>${names.length ? nxPropsHTML(on) : ''}`;
     }
-    out += `<section class="card"><button class="btn primary" data-act="nxuse" style="width:100%">Armar los equipos con esta lista</button></section>`;
+    if(on.names.length) out += `<section class="card"><button class="btn primary" data-act="nxuse" style="width:100%">Armar los equipos con esta lista</button></section>`;
   }else out += `<section class="card"><p class="note">Todavía no hay un partido cargado.</p></section>`;
   if(adm) out += nxEditor(doc, on);
   return out;
@@ -1381,7 +1385,7 @@ Object.assign(ACTS, {
     if(!/^\d{4}-\d\d-\d\d$/.test(NXF.d)) { NXF.msg = 'Poné la fecha.'; return }
     if(NXF.d < todayISO()) { NXF.msg = 'La fecha ya pasó.'; return }
     if(!/^\d\d:\d\d$/.test(NXF.time)) { NXF.msg = 'Poné la hora.'; return }
-    if(NXF.names.length < 2) { NXF.msg = 'Elegí al menos 2 jugadores.'; return }
+    if(NXF.names.length === 1) { NXF.msg = 'Dejá la lista vacía (se confirma después) o elegí al menos 2 jugadores.'; return }
     const old = nxDoc(), same = old && old.d === NXF.d && [...old.names].sort().join() === [...NXF.names].sort().join();
     const doc = {d:NXF.d, time:NXF.time, place:NXF.place.trim(), field:NXF.field.trim(), names:[...NXF.names], teams: same && old.teams ? old.teams : null};
     try{ await nxPut(doc); store.set('nxtime', doc.time); store.set('nxplace', doc.place); store.set('nxfield', doc.field); NXF.msg = old?.teams && !doc.teams ? 'Guardado ✓ (cambió la lista: hay que volver a publicar los equipos).' : 'Guardado ✓ Ya lo ven todos en Tabla.'; NXF.err = false }
@@ -1428,7 +1432,7 @@ function maybeNextPopup(){
   if(!n || !n.hidden || sess.get('caf.nxs') === key || store.get('nxX', '') === key) return;
   sess.set('caf.nxs', key);
   const when = x.d === todayISO() ? 'hoy' : 'mañana';
-  nudgeShow('next', x.teams ? `Ya están los equipos del partido de ${when} a las ${x.time}` : `Hay partido ${when} a las ${x.time} · ${x.names.length} confirmados`, x.teams ? 'Ver equipos' : 'Armar equipos con esta lista');
+  nudgeShow('next', x.teams ? `Ya están los equipos del partido de ${when} a las ${x.time}` : x.names.length ? `Hay partido ${when} a las ${x.time} · ${x.names.length} confirmados` : `Hay partido ${when} a las ${x.time} · jugadores por confirmar`, x.teams ? 'Ver equipos' : !x.names.length ? 'Ver partido' : 'Armar equipos con esta lista');
 }
 
 /* ---------- actividad (solo la ve el administrador) ---------- */
@@ -1558,7 +1562,7 @@ Object.assign(ACTS, {
     const k = NUDGE.kind; nudgeHide();
     if(k === 'match') openMatch(LAST.i);
     else if(k === 'tier'){ S.tiers.mode = 'mia'; location.hash = 'tiers' }
-    else if(k === 'next'){ nxDoc()?.teams ? location.hash = 'proximo' : ACTS.nxuse() }
+    else if(k === 'next'){ nxDoc()?.teams || !nxDoc()?.names.length ? location.hash = 'proximo' : ACTS.nxuse() }
     else location.hash = 'cuenta';
   },
   nudge_later(){ nudgeHide() },
