@@ -452,7 +452,7 @@ const S = {
   versus:{range:{key:'all'}, a:'joaco', b:'meaglia', juntos:false, contra:false},
   tiers:{mode:'oficial', vsel:[], sel:['nico','kraj','eze','maquina','dylan']},
   cuenta:{pick:null, chooser:false, confirm:null, msg:'', err:false, busy:false},
-  actividad:{sort:'old', nov:false, sel:[], from:''},
+  actividad:{sort:'old', nov:false, sel:[], from:'', to:''},
   equipos:{...{sel:[], guests:[], teams:null, alt:0, q:'', cond:{tog:[], sep:[], max:.25}}, ...store.get('equipos', {})}
 };
 const saveTeams = () => { const {q, ...rest} = S.equipos; store.set('equipos', rest) };
@@ -1516,39 +1516,37 @@ function actividadHTML(){
   const me = AUTH.user.uid, allIds = ap.map(a => a.uid), noMe = allIds.filter(i => i !== me);
   const sel = s.sel.filter(i => allIds.includes(i)), pick = sel.length ? sel : allIds, pset = new Set(pick), pa = act.filter(x => pset.has(x.uid));
   const iso = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('sv-SE') };
-  const dFrom = /^\d{4}-\d\d-\d\d$/.test(s.from) ? s.from : iso(13), d7 = iso(6), d14 = dFrom, d7p = iso(13), d7pEnd = iso(7);
+  const DRE = /^\d{4}-\d\d-\d\d$/, rf = DRE.test(s.from) ? s.from : '', rt = DRE.test(s.to) ? s.to : '', ranged = !!(rf || rt);
   const sumD = (x, from, to) => { const o = {}; for(const [d, v] of Object.entries(x.days || {})){ if(d < from || d > to) continue; for(const [k, sec] of Object.entries(v || {})){ if(k !== '_v') o[k] = (o[k] || 0) + (+sec || 0) } } return o };
   const tot = o => Object.values(o).reduce((m, v) => m + v, 0);
   const addTo = (o, p) => { for(const [k, v] of Object.entries(p)) o[k] = (o[k] || 0) + v; return o };
-  const agg = {}; for(const x of pa) for(const [k,v] of Object.entries(x.tabs || {})){ const o = agg[k] ||= {s:0, n:0, u:0}; o.s += +v?.s || 0; o.n += +v?.n || 0; if((+v?.s || 0) > 0) o.u++ }
+  const agg = {};
+  if(!ranged){ for(const x of pa) for(const [k,v] of Object.entries(x.tabs || {})){ const o = agg[k] ||= {s:0, n:0, u:0}; o.s += +v?.s || 0; o.n += +v?.n || 0; if((+v?.s || 0) > 0) o.u++ } }
+  else{ for(const x of pa){ const mine = {}; for(const [d, v] of Object.entries(x.days || {})){ if((rf && d < rf) || (rt && d > rt)) continue; for(const [k, z] of Object.entries(v || {})){ if(k !== '_v') mine[k] = (mine[k] || 0) + (+z || 0) } } for(const [k, z] of Object.entries(mine)){ if(z <= 0) continue; const o = agg[k] ||= {s:0, n:0, u:0}; o.s += z; o.u++ } } }
   const keys = Object.keys(agg).filter(k => agg[k].s > 0).sort((p,q) => agg[q].s - agg[p].s), all = keys.reduce((m,k) => m + agg[k].s, 0) || 1;
-  const recent = pa.reduce((o, x) => addTo(o, sumD(x, d14, '9999')), {}), recentT = tot(recent);
-  const before = {}; for(const k of keys) before[k] = Math.max(0, agg[k].s - (recent[k] || 0)); const beforeT = tot(before);
   const same = sel.length === noMe.length && noMe.every(i => sel.includes(i));
   const filter = `<p class="note">Elegí a quiénes incluir. Sin elegir a nadie cuenta a todos.</p><div class="chips">
     <button class="chip" data-act="actsel" data-v="__all" aria-pressed="${!sel.length}">Todos</button><button class="chip" data-act="actsel" data-v="__nome" aria-pressed="${same}">Todos menos yo</button>
     ${ap.slice().sort((p,q) => p.nick.localeCompare(q.nick, 'es')).map(a => `<button class="chip" data-act="actsel" data-v="${esc(a.uid)}" aria-pressed="${sel.includes(a.uid)}">${cap(a.nick)}</button>`).join('')}</div>`;
-  const nowShare = k => recentT ? Math.round(100 * (recent[k] || 0) / recentT) : 0, befShare = k => beforeT ? Math.round(100 * before[k] / beforeT) : 0;
-  const trend = k => { if(!recentT || beforeT < 600) return ''; const dlt = nowShare(k) - befShare(k); return Math.abs(dlt) < 3 ? '≈ igual' : dlt > 0 ? `▲ ${befShare(k)}% → ${nowShare(k)}%` : `▼ ${befShare(k)}% → ${nowShare(k)}%` };
-  const usage = keys.length ? `<section class="card"><h3>Pestañas más usadas</h3>${filter}
-    <ul class="list kv">${keys.map(k => `<li><div><span>${esc(ACT_LBL[k] || k)}</span><b>${fmtT(agg[k].s)}</b></div><div class="bar" aria-hidden="true"><i style="width:${Math.round(100*agg[k].s/(agg[keys[0]].s || 1))}%"></i></div><small>${Math.round(100*agg[k].s/all)}% del tiempo · ${agg[k].n ? fmtT(agg[k].s/agg[k].n) + ' por entrada · ' : ''}${agg[k].u} ${agg[k].u === 1 ? 'persona' : 'personas'}${trend(k) ? ' · ahora ' + trend(k) : ''}</small></li>`).join('')}</ul>
-    <div class="row"><label class="field">«Ahora» cuenta desde<input type="date" id="actfrom" value="${esc(dFrom)}" max="${esc(iso(0))}"></label>${s.from ? '<button class="btn sm" data-act="actfrom0">Últimos 14 días</button>' : ''}</div><p class="note">«Ahora» compara el reparto de tiempo desde esa fecha con todo lo anterior. Solo cuenta con la página abierta y activa.</p></section>`
-    : `<section class="card"><h3>Pestañas más usadas</h3>${filter}<p class="note">${sel.length ? 'Las personas elegidas todavía no tienen tiempo registrado.' : 'Todavía no hay datos.'}</p></section>`;
+  const iso0 = new Date().toLocaleDateString('sv-SE');
+  const dateRow = `<div class="row"><label class="field">Desde<input type="date" id="actfrom" value="${esc(rf)}" max="${esc(iso0)}"></label><label class="field">Hasta<input type="date" id="actto" value="${esc(rt)}" max="${esc(iso0)}"></label></div>${ranged ? '<button class="btn sm" data-act="actfrom0">Todo el período</button>' : ''}`;
+  const usage = keys.length ? `<section class="card"><h3>Pestañas más usadas</h3>${filter}${dateRow}
+    <ul class="list kv">${keys.map(k => `<li><div><span>${esc(ACT_LBL[k] || k)}</span><b>${fmtT(agg[k].s)}</b></div><div class="bar" aria-hidden="true"><i style="width:${Math.round(100*agg[k].s/(agg[keys[0]].s || 1))}%"></i></div><small>${Math.round(100*agg[k].s/all)}% del tiempo · ${agg[k].n ? fmtT(agg[k].s/agg[k].n) + ' por entrada · ' : ''}${agg[k].u} ${agg[k].u === 1 ? 'persona' : 'personas'}</small></li>`).join('')}</ul>
+    <p class="note">${ranged ? 'Tiempo calculado con el detalle por día entre esas fechas (se registra desde la versión que lo incorporó, antes solo hay totales).' : 'Todo el período, desde que empezó el registro.'} Solo cuenta con la página abierta y activa.</p></section>`
+    : `<section class="card"><h3>Pestañas más usadas</h3>${filter}${dateRow}<p class="note">${sel.length || ranged ? 'No hay tiempo registrado para esa selección.' : 'Todavía no hay datos.'}</p></section>`;
   // semanas (lunes a domingo), últimas 8
   const wkStart = dstr => { const d = new Date(dstr + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toLocaleDateString('sv-SE') };
   const weeks = {}; for(const x of pa) for(const [d, v] of Object.entries(x.days || {})){ const w = wkStart(d), sec = Object.entries(v || {}).reduce((m,[k,z]) => k === '_v' ? m : m + (+z || 0), 0); if(sec <= 0) continue; const o = weeks[w] ||= {s:0, u:new Set()}; o.s += sec; o.u.add(x.uid) }
   const wk = Object.keys(weeks).sort().slice(-8), wmax = Math.max(1, ...wk.map(w => weeks[w].s));
   const trendCard = `<section class="card"><h3>Evolución semanal</h3>${wk.length ? `<ul class="list kv">${wk.map(w => `<li><div><span>Semana del ${esc(fecha(w).replace(/\/\d+$/, ''))}</span><b>${fmtT(weeks[w].s)}</b></div><div class="bar" aria-hidden="true"><i style="width:${Math.round(100*weeks[w].s/wmax)}%"></i></div><small>${weeks[w].u.size} ${weeks[w].u.size === 1 ? 'persona activa' : 'personas activas'} · ${fmtT(weeks[w].s/weeks[w].u.size)} por persona</small></li>`).join('')}</ul>${wk.length < 2 ? '<p class="note">El detalle por semana empezó a registrarse recién; con el tiempo vas a ver si sube o baja.</p>' : ''}` : '<p class="note">El detalle por día se empieza a juntar desde que los chicos abren esta versión. Antes solo había totales, así que no se puede reconstruir el pasado.</p>'}</section>`;
-  const gone = keys.filter(k => beforeT >= 600 && recentT && befShare(k) - nowShare(k) >= 5).map(k => ACT_LBL[k] || k), grew = keys.filter(k => beforeT >= 600 && recentT && nowShare(k) - befShare(k) >= 5).map(k => ACT_LBL[k] || k);
-  const reading = beforeT >= 600 && recentT ? `<section class="card"><h3>Qué cambió</h3><ul class="list kv"><li><div><span>Desde el ${esc(fecha(dFrom))}</span><b>${fmtT(recentT)}</b></div><small>vs ${fmtT(beforeT)} en todo lo anterior</small></li>${grew.length ? `<li><div><span>Usan más</span><b>${esc(grew.join(', '))}</b></div></li>` : ''}${gone.length ? `<li><div><span>Usan menos</span><b>${esc(gone.join(', '))}</b></div></li>` : ''}${!grew.length && !gone.length ? '<li><small>El reparto entre pestañas sigue parecido.</small></li>' : ''}</ul></section>` : '';
   return head + `<div class="chips">${sortChip('old','Hace más que no entra')}${sortChip('visits','Más visitas')}${sortChip('time','Más tiempo')}</div>
     <div class="chips"><button class="chip" data-act="actnov" aria-pressed="${s.nov}">Sin votar tierlist (${nov})</button></div>
-    ${cards || '<section class="card"><p class="note">Nadie por acá.</p></section>'}${usage}${reading}${trendCard}
+    ${cards || '<section class="card"><p class="note">Nadie por acá.</p></section>'}${usage}${trendCard}
     <p class="note">Solo se registra a quienes ingresaron con Google. Las visitas sin sesión no se pueden identificar.</p>`;
 }
 Object.assign(ACTS, {
   actnov(){ S.actividad.nov = !S.actividad.nov },
-  actfrom0(){ S.actividad.from = '' },
+  actfrom0(){ S.actividad.from = ''; S.actividad.to = '' },
   actsel(v){ const s = S.actividad, ap = CACHE.approved?.v || [], ids = ap.map(a => a.uid);
     if(v === '__all') s.sel = []; else if(v === '__nome') s.sel = ids.filter(i => i !== AUTH.user.uid);
     else s.sel = s.sel.includes(v) ? s.sel.filter(i => i !== v) : [...s.sel, v] },
@@ -1948,6 +1946,7 @@ document.addEventListener('change', e => {
   if(e.target.id === 'lddate'){ LD.d = e.target.value; render(); return }
   if(e.target.id === 'ofmonth'){ OF.d = e.target.value; render(); return }
   if(e.target.id === 'actfrom'){ S.actividad.from = e.target.value; render(); return }
+  if(e.target.id === 'actto'){ S.actividad.to = e.target.value; render(); return }
   if(e.target.id === 'cjdate'){ if(e.target.value) cjLoad(e.target.value); render(); return }
   if(e.target.id === 'cjtotal'){ CJ.total = e.target.value; cjSave(); return }
   const k = e.target.dataset.change; if(!k) return;
