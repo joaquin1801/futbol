@@ -354,6 +354,9 @@ const IS_PLAYER = new Set(PLAYERS);
 const expand = t => new Set(t.flatMap(x => x.split('/')));
 /* Partidos = los del archivo de datos + los que el administrador carga desde la página (si tienen la misma fecha, estos reemplazan al del archivo) */
 let REMOTE = [], M = [], LAST = null;
+/* Firestore no guarda listas dentro de listas: los equipos viajan como [{p:[…]},{p:[…]}] */
+const encT = x => x && Array.isArray(x.teams) && Array.isArray(x.teams[0]) ? {...x, teams:x.teams.map(a => ({p:[...a]}))} : x;
+const decT = x => x && Array.isArray(x.teams) && x.teams[0] && !Array.isArray(x.teams[0]) ? {...x, teams:x.teams.map(o => [...(o.p || [])])} : x;
 const ALIAS = {uriel:'leppez'}, un = x => ALIAS[x] || x;
 /* Si alguien puntuó a un apodo viejo, ese puntaje pasa al apodo actual (si puso los dos, se promedian) */
 const tlFix = t => { const sc = t && t.scores; if(!sc) return t; const o = {...sc}; for(const [old, nw] of Object.entries(ALIAS)){ if(o[old] == null) continue; o[nw] = o[nw] == null ? o[old] : (+o[nw] + +o[old]) / 2; delete o[old] } return {...t, scores:o} };
@@ -537,14 +540,14 @@ function demoBackend(){
     async payments(){ return clone(Object.values(db.payments ||= {})) },
     async savePayment(d, x){ (db.payments ||= {})[d] = {...clone(x), d}; save() },
     async deletePayment(d){ delete (db.payments ||= {})[d]; save() },
-    async nextMatch(){ return clone((db.next ||= {}).current || false) },
-    async saveNext(x){ (db.next ||= {}).current = clone(x); save() },
+    async nextMatch(){ const x = (db.next ||= {}).current; return x ? decT(clone(x)) : false },
+    async saveNext(x){ (db.next ||= {}).current = encT(clone(x)); save() },
     async deleteNext(){ delete (db.next ||= {}).current; save() },
     async teamVotes(){ return Object.entries(db.nextVotes ||= {}).filter(([id, x]) => x.p).map(([id, x]) => ({id, u:id.split('__')[1], ...clone(x)})) },
     async saveTeamVote(id, x){ (db.nextVotes ||= {})[id] = clone(x); save() },
     async deleteTeamVote(id){ delete (db.nextVotes ||= {})[id]; save() },
-    async nextProps(){ return Object.entries(db.nextProps ||= {}).map(([uid, x]) => ({uid, ...clone(x)})) },
-    async saveProp(uid, x){ (db.nextProps ||= {})[uid] = clone(x); save() },
+    async nextProps(){ return Object.entries(db.nextProps ||= {}).map(([uid, x]) => decT({uid, ...clone(x)})) },
+    async saveProp(uid, x){ (db.nextProps ||= {})[uid] = encT(clone(x)); save() },
     async deleteProp(uid){ delete (db.nextProps ||= {})[uid]; save() },
     async votes(mid){ return clone(Object.values(db.votes).filter(v => v.matchId === mid)) },
     async allVotes(){ return clone(Object.values(db.votes)) },
@@ -631,14 +634,14 @@ async function firebaseBackend(cfg, adminEmail){
     async payments(){ const s = await F.getDocs(C('payments')); return s.docs.map(d => { const {updatedAt, ...x} = d.data(); return x }) },
     savePayment:(d, x) => F.setDoc(D('payments', d), {...clone(x), d, updatedAt:F.serverTimestamp()}),
     deletePayment:d => F.deleteDoc(D('payments', d)),
-    async nextMatch(){ const s = await F.getDoc(D('next', 'current')); if(!s.exists()) return false; const {updatedAt, ...x} = s.data(); return x },
-    saveNext:x => F.setDoc(D('next', 'current'), {...clone(x), updatedAt:F.serverTimestamp()}),
+    async nextMatch(){ const s = await F.getDoc(D('next', 'current')); if(!s.exists()) return false; const {updatedAt, ...x} = s.data(); return decT(x) },
+    saveNext:x => F.setDoc(D('next', 'current'), {...encT(clone(x)), updatedAt:F.serverTimestamp()}),
     deleteNext:() => F.deleteDoc(D('next', 'current')),
     async teamVotes(){ const s = await F.getDocs(C('nextVotes')); return s.docs.filter(d => d.data().p).map(d => { const {updatedAt, ...x} = d.data(); return {id:d.id, u:d.id.split('__')[1], ...x} }) },
     saveTeamVote:(id, x) => F.setDoc(D('nextVotes', id), {...clone(x), updatedAt:F.serverTimestamp()}),
     deleteTeamVote:id => F.deleteDoc(D('nextVotes', id)),
-    async nextProps(){ const s = await F.getDocs(C('nextProps')); return s.docs.map(d => { const {updatedAt, ...x} = d.data(); return {uid:d.id, ...x} }) },
-    saveProp:(uid, x) => F.setDoc(D('nextProps', uid), {...clone(x), updatedAt:F.serverTimestamp()}),
+    async nextProps(){ const s = await F.getDocs(C('nextProps')); return s.docs.map(d => { const {updatedAt, ...x} = d.data(); return decT({uid:d.id, ...x}) }) },
+    saveProp:(uid, x) => F.setDoc(D('nextProps', uid), {...encT(clone(x)), updatedAt:F.serverTimestamp()}),
     deleteProp:uid => F.deleteDoc(D('nextProps', uid)),
     saveActivity:(uid, d) => F.setDoc(D('activity', uid), {...clone(d), updatedAt:F.serverTimestamp()}, {merge:true}),
     async matches(){ const s = await F.getDocs(C('matches')); return s.docs.map(d => { const {updatedAt, ...x} = d.data(); return x }) },
