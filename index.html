@@ -84,7 +84,7 @@ h3{font:600 17px/1.2 var(--display);margin:0;text-transform:uppercase;letter-spa
 .cd[data-s=live]{color:#7dffb0;animation:nxhot .8s ease-in-out infinite}
 .nxhero:has(.cd[data-s=panic]),.nxban:has(.cd[data-s=panic]){animation:nxalarm 1s ease-in-out infinite}
 .nxban.rv:has(.cd[data-s=panic]){animation:rv .38s cubic-bezier(.2,.7,.3,1) forwards,nxalarm 1s ease-in-out infinite;animation-delay:var(--d,0ms),0ms}
-.prop{border-top:1px solid var(--line);padding:10px 0}.vs.mini{margin:6px 0}.vs.mini .vsc{padding:6px}.vs.mini .vsc li{font-size:13px}.vs.mini .vsm{font-size:18px}
+.btn.propbtn{background:#153322;border-color:#153322;color:#f8f2e6}.prop{border-top:1px solid var(--line);padding:10px 0}.vsc li{display:flex;justify-content:space-between;gap:8px}.vsc li small{font-weight:500;opacity:.65;font-size:11px;align-self:center}.vsc .tot{text-align:right;margin-top:6px;font-size:11px;opacity:.65;font-weight:600}.vs.mini{margin:6px 0}.vs.mini .vsc{padding:6px}.vs.mini .vsc li{font-size:13px}.vs.mini .vsm{font-size:18px}
 @keyframes nxcolor{0%{color:#ff4d3a}25%{color:#ffd23f}50%{color:#fff}75%{color:#4cc3ff}100%{color:#ff4d3a}}
 @keyframes nxalarm{0%,100%{box-shadow:0 0 0 0 rgba(255,60,40,0),0 6px 22px rgba(21,51,34,.35)}50%{box-shadow:0 0 0 4px rgba(255,60,40,.6),0 6px 30px rgba(255,60,40,.65)}}
 .vs{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;margin:10px 0}
@@ -92,11 +92,15 @@ h3{font:600 17px/1.2 var(--display);margin:0;text-transform:uppercase;letter-spa
 .vsc{border-radius:12px;padding:10px 8px;text-align:center}.vsc h4{margin:0 0 6px;letter-spacing:.1em;font-size:13px}.vsc ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}.vsc li{font-weight:600;font-size:15px}
 .vsc.claro{background:#f3ead8;color:#1c2820}.vsc.oscuro{background:#0b1a11;color:#f3ead8;border:1px solid rgba(243,234,216,.35)}
 .btn.lk{flex:1;font-size:20px}.btn.lk[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.btn.callout{position:relative;overflow:hidden;border:1.5px solid rgba(255,255,255,.3);animation:calbr 3.6s ease-in-out infinite}
+.btn.callout::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.95) 47%,rgba(110,150,125,.35) 53%,transparent 70%);transform:translateX(-120%);animation:calsh 6s ease-in-out infinite}
+@keyframes calbr{0%,100%{border-color:rgba(255,255,255,.22);box-shadow:0 0 0 rgba(255,255,255,0)}50%{border-color:rgba(255,255,255,1);box-shadow:0 0 12px rgba(255,255,255,.55)}}
+@keyframes calsh{0%{transform:translateX(-120%)}50%,100%{transform:translateX(120%)}}
 @keyframes nxglow{0%,100%{box-shadow:0 4px 18px rgba(21,51,34,.35)}50%{box-shadow:0 4px 26px rgba(61,160,100,.6)}}
 @keyframes nxshine{0%,60%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
 @keyframes nxbounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
 @keyframes nxhot{0%,100%{opacity:1}50%{opacity:.78}}
-@media(prefers-reduced-motion:reduce){.nxban,.nxban::after,.nxban .ball,.nxhero,.vsm,.cd{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.nxban,.nxban::after,.nxban .ball,.nxhero,.vsm,.cd,.btn.callout,.btn.callout::after{animation:none!important}}
 .chip.locked{cursor:default}
 .actions.leaving{opacity:0;transform:translateY(-8px);transition:opacity .22s ease,transform .22s ease;pointer-events:none}
 .chip.edit{background:var(--surface);border:1.5px dashed var(--accent);color:var(--ink);font-weight:600}
@@ -707,7 +711,7 @@ let B = null, SH = null;
 const AUTH = {ready:false, user:null, profile:null, error:''};
 const TL = {init:false, scores:{}, anon:false, q:'', msg:'', err:false, dirty:false, saving:false};
 // Entrar desde un link con # (#tabla, #equipos…) siempre lleva al inicio
-try{ if(location.hash){ history.replaceState(null, '', location.pathname + location.search) } }catch(e){}
+try{ if(location.hash && location.hash !== '#proximo'){ history.replaceState(null, '', location.pathname + location.search) } }catch(e){}
 const CACHE = {}, BUSY = {}, LIVE = ['next', 'nprops', 'tvotes'];
 function cached(key, load, ttl = 45000){
   const c = CACHE[key];
@@ -1275,6 +1279,8 @@ function canchaHTML(){
 }
 Object.assign(ACTS, {
   eqmatch(){ const t = S.equipos.teams; if(!t) return; Object.assign(LD, {open:true, orig:null, d:todayISO(), st:{}, ga:'', gb:'', gname:'', msg:'', err:false, confirm:null}); t[0].forEach(n => LD.st[n] = 1); t[1].forEach(n => LD.st[n] = 2); location.hash = 'datos'; window.scrollTo(0, 0) },
+  nxmatch(){ const x = nxDoc(); if(!x?.teams) return; Object.assign(LD, {open:true, orig:null, d:x.d, st:{}, ga:'', gb:'', gname:'', msg:'', err:false, confirm:null}); x.teams[0].forEach(n => LD.st[n] = 1); x.teams[1].forEach(n => LD.st[n] = 2); location.hash = 'datos'; window.scrollTo(0, 0) },
+  nxpay(){ const x = nxDoc(); if(!x?.names.length) return; CJ.init = true; cjLoad(x.d); if(!CJ.names.length || !payList()?.some(y => y.d === CJ.d)) CJ.names = [...x.names]; location.hash = 'cancha'; window.scrollTo(0, 0) },
   eqpay(){ const t = S.equipos.teams; if(!t) return; CJ.init = true; cjLoad(todayISO()); if(!CJ.names.length || !payList()?.some(x => x.d === CJ.d)) CJ.names = [...t[0], ...t[1]]; location.hash = 'cancha'; window.scrollTo(0, 0) },
   cjopen(d){ cjLoad(d); window.scrollTo(0, 0) },
   cjtoggle(k){ const i = CJ.names.indexOf(k); if(i >= 0){ CJ.names.splice(i, 1); delete CJ.paid[k] } else CJ.names.push(k); CJ.msg = ''; cjSave() },
@@ -1290,9 +1296,9 @@ Object.assign(ACTS, {
 });
 
 /* ---------- próximo partido ---------- */
-const NXF = {init:false, d:'', time:'21:00', place:'', field:'', names:[], gname:'', msg:'', err:false, confirm:false};
+const NXF = {init:false, d:'', time:'21:00', place:'', field:'', names:[], gs:{}, gname:'', msg:'', err:false, confirm:false};
 const nxDoc = () => { const c = CACHE.next; return c && c.v ? c.v : null };
-const nxActive = x => !!x && x.d >= todayISO() && !M.some(m => m.d === x.d);
+const nxActive = x => !!x && !M.some(m => m.d === x.d);
 const nxStart = x => new Date(`${x.d}T${/^\d\d:\d\d$/.test(x.time) ? x.time : '21:00'}:00-03:00`).getTime();
 const addDays = (iso, n) => new Date(new Date(iso + 'T12:00:00Z').getTime() + n*864e5).toISOString().slice(0, 10);
 const nxDay = d => d === todayISO() ? 'Hoy' : d === addDays(todayISO(), 1) ? 'Mañana' : new Date(d + 'T12:00:00').toLocaleDateString('es-AR', {weekday:'long', day:'numeric', month:'numeric'}).replace(/^./, c => c.toUpperCase());
@@ -1306,6 +1312,7 @@ function cdText(t){
 const cdHTML = x => { const [t, c] = cdText(nxStart(x)); return `<span class="cd" data-t="${nxStart(x)}" data-s="${c}" data-x="${t}">${t}</span>` };
 const SHAKE = [{transform:'translate(0,0)'},{transform:'translate(-4px,1px) rotate(-1.2deg)'},{transform:'translate(4px,-1px) rotate(1.2deg)'},{transform:'translate(-4px,0) rotate(-1deg)'},{transform:'translate(3px,1px) rotate(1deg)'},{transform:'translate(-2px,0)'},{transform:'translate(2px,0)'},{transform:'translate(0,0)'}];
 setInterval(() => document.querySelectorAll('.cd[data-t]').forEach(el => { const [t, c] = cdText(+el.dataset.t); const ch = el.textContent !== t; if(ch){ el.textContent = t; el.dataset.x = t } el.dataset.s = c; if(ch && c === 'panic' && !reduced() && el.animate) el.animate(SHAKE, {duration:190}) }), 1000);
+const nxIdle = () => { if(!B) return false; const x = data('next', () => B.nextMatch()); return x !== undefined && x !== null && !nxActive(x) };
 function nxBanner(){
   if(!B) return '';
   const x = data('next', () => B.nextMatch()); if(!nxActive(x)) return '';
@@ -1322,13 +1329,14 @@ function proximoHTML(){
   if(on){
     const names = [...on.names].sort((a,b) => a.localeCompare(b, 'es')), info = `<p class="nxinfo"><span>📍 ${esc(on.place || 'Lugar a confirmar')}</span>${on.field ? `<span>🥅 ${esc(on.field)}</span>` : ''}<span>🕘 ${esc(nxDay(on.d))} · ${esc(on.time)} hs</span></p>`;
     if(on.teams){
-      const col = (l, c, n) => `<div class="vsc ${c}"><h4>${n}</h4><ul>${[...l].sort((a,b) => a.localeCompare(b, 'es')).map(p => `<li>${cap(p)}</li>`).join('')}</ul></div>`;
+      const col = (l, c, n) => `<div class="vsc ${c}"><h4>${n}</h4><ul>${[...l].sort((a,b) => scoreOf(b) - scoreOf(a) || a.localeCompare(b, 'es')).map(p => `<li><span>${cap(p)}</span><small>${num(scoreOf(p))}</small></li>`).join('')}</ul><div class="tot">${num(l.reduce((m, p) => m + scoreOf(p), 0))}</div></div>`;
       out += `<section class="nxhero"><p class="nxk">¡YA ESTÁN LOS EQUIPOS!</p><div class="vs">${col(on.teams[0], 'claro', 'CLARO')}<b class="vsm">VS</b>${col(on.teams[1], 'oscuro', 'OSCURO')}</div>${info}<p class="nxl">Falta</p><p class="nxbig">${cdHTML(on)}</p></section>`;
     }else{
       out += `<section class="nxhero"><p class="nxk">PRÓXIMO PARTIDO</p><p class="nxday">${esc(nxDay(on.d))} · ${esc(on.time)} hs</p>${info}<p class="nxl">Falta</p><p class="nxbig">${cdHTML(on)}</p></section>
       <section class="card"><div class="row between"><h3>Confirmados</h3><span class="tag">${names.length}</span></div>${names.length ? `<div class="chips">${names.map(p => `<span class="chip locked" aria-pressed="true">${cap(p)}</span>`).join('')}</div>` : '<p class="note">Todavía no se confirmaron los jugadores. Vuelvan a mirar más tarde.</p>'}</section>${names.length ? nxPropsHTML(on) : ''}`;
     }
     if(on.names.length) out += `<section class="card"><button class="btn primary" data-act="nxuse" style="width:100%">Armar los equipos con esta lista</button></section>`;
+    if(adm && on.names.length) out += `<section class="card"><div class="row">${on.teams ? '<button class="btn primary" data-act="nxmatch">Anotar el partido</button>' : ''}<button class="btn" data-act="nxpay">Dividir la cuenta</button></div></section>`;
   }else out += `<section class="card"><p class="note">Todavía no hay un partido cargado.</p></section>`;
   if(adm) out += nxEditor(doc, on);
   return out;
@@ -1346,7 +1354,7 @@ function nxPropsHTML(on){
     const k = nxKey({d:x.d, teams:x.teams}), vs = tv.filter(v => v.p === x.uid && v.k === k), mine = vs.find(v => v.u === me);
     return {...x, up:vs.filter(v => v.v === 1).length, dn:vs.filter(v => v.v === -1).length, mine};
   }).sort((a, b) => (b.up - b.dn) - (a.up - a.dn) || a.n.localeCompare(b.n, 'es'));
-  const mini = (l, c) => `<div class="vsc ${c}"><ul>${[...l].sort((a,b) => a.localeCompare(b, 'es')).map(n => `<li>${cap(n)}</li>`).join('')}</ul></div>`;
+  const mini = (l, c) => `<div class="vsc ${c}"><ul>${[...l].sort((a,b) => scoreOf(b) - scoreOf(a) || a.localeCompare(b, 'es')).map(n => `<li><span>${cap(n)}</span><small>${num(scoreOf(n))}</small></li>`).join('')}</ul><div class="tot">${num(l.reduce((m, n) => m + scoreOf(n), 0))}</div></div>`;
   const cards = list.map((x, i) => `<div class="prop"><div class="row between"><b>${cap(x.n)} propone</b>${i === 0 && x.up - x.dn > 0 ? '<span class="tag">Más votada</span>' : ''}</div>
     <div class="vs mini">${mini(x.teams[0], 'claro')}<b class="vsm">VS</b>${mini(x.teams[1], 'oscuro')}</div>
     <div class="row">${x.uid === me ? `<span class="note">Tu propuesta · 👍 ${x.up} · 👎 ${x.dn}</span>` : !AUTH.profile ? `<span class="note">👍 ${x.up} · 👎 ${x.dn}</span>` : `<button class="btn lk" data-act="nxvote" data-v="${esc(x.uid)}|1" aria-pressed="${x.mine?.v === 1}">👍 ${x.up}</button><button class="btn lk" data-act="nxvote" data-v="${esc(x.uid)}|-1" aria-pressed="${x.mine?.v === -1}">👎 ${x.dn}</button>`}</div>
@@ -1361,6 +1369,7 @@ function nxEditor(doc, on){
     <div class="row"><label class="field">Lugar<input type="text" id="nxp" maxlength="80" placeholder="Ej: Complejo X" value="${esc(NXF.place)}"></label><label class="field">Cancha<input type="text" id="nxf" maxlength="40" placeholder="Ej: Cancha 3" value="${esc(NXF.field)}"></label></div>
     <p class="note">Quiénes juegan (${NXF.names.length})</p>
     <div class="chips">${pool.map(k => `<button class="chip" data-act="nxtoggle" data-v="${esc(k)}" aria-pressed="${NXF.names.includes(k)}">${cap(k)}</button>`).join('')}</div>
+    ${NXF.names.filter(k => !IS_PLAYER.has(k)).map(k => `<div class="row between"><span>${cap(k)} <span class="note">(invitado · puntaje)</span></span><span class="row"><button class="btn sm" data-act="nxgs" data-v="${esc(k)}|-0.25" aria-label="Bajar puntaje">−</button><b>${num(NXF.gs[k] ?? 6)}</b><button class="btn sm" data-act="nxgs" data-v="${esc(k)}|0.25" aria-label="Subir puntaje">+</button></span></div>`).join('')}
     <div class="row"><label class="field">Otra persona<input type="text" id="nxg" maxlength="30" placeholder="Nombre" value="${esc(NXF.gname)}"></label><button class="btn" data-act="nxguest">Agregar</button></div>
     ${!NXF.names.length && last ? `<button class="btn sm" data-act="nxlast">Usar los del último partido (${fecha(last.d)})</button>` : ''}
     <div class="row"><button class="btn primary" data-act="nxsave">Guardar convocatoria</button></div>
@@ -1371,18 +1380,19 @@ function nxEditor(doc, on){
 }
 function nxLoad(on){
   Object.assign(NXF, {gname:'', msg:'', err:false, confirm:false,
-    d: on ? on.d : todayISO(), time: on ? on.time : store.get('nxtime', '21:00'), place: on ? on.place : store.get('nxplace', ''), field: on ? on.field : store.get('nxfield', ''), names: on ? [...on.names] : []});
+    d: on ? on.d : todayISO(), time: on ? on.time : store.get('nxtime', '21:00'), place: on ? on.place : store.get('nxplace', ''), field: on ? on.field : store.get('nxfield', ''), names: on ? [...on.names] : [], gs: on?.gs ? {...on.gs} : {}});
 }
 async function nxPut(doc){
   await B.saveNext(doc); CACHE.next = {...(CACHE.next || {}), v:doc, t:Date.now()}; if(!CACHE.next.t) CACHE.next.t = Date.now();
 }
 function nxUseList(){
   const x = nxDoc(); if(!x) return; const q = S.equipos;
-  q.sel = []; for(const n of x.names.slice(0, 22)){ if(!PLAYERS.includes(n) && !q.guests.some(g => g.n === n)) q.guests.push({n, s:6}); q.sel.push(n) }
+  q.sel = []; for(const n of x.names.slice(0, 22)){ if(!PLAYERS.includes(n) && !q.guests.some(g => g.n === n)) q.guests.push({n, s:x.gs?.[n] ?? 6}); q.sel.push(n) }
   q.teams = null; q.edit = false; q.cerr = false; q.noalt = false; saveTeams();
 }
 Object.assign(ACTS, {
   nxuse(){ const x = nxDoc(); if(x) sess.set('caf.nxs', nxKey(x) + 'l'); nxUseList(); if(location.hash === '#equipos') window.scrollTo(0, 0); else location.hash = 'equipos'; nudgeHide() },
+  nxgs(v){ const [k, d] = v.split('|'); NXF.gs[k] = Math.min(10, Math.max(1, (NXF.gs[k] ?? 6) + +d)); NXF.msg = '' },
   nxtoggle(k){ const i = NXF.names.indexOf(k); if(i >= 0) NXF.names.splice(i, 1); else NXF.names.push(k); NXF.msg = '' },
   nxguest(){ const k = NXF.gname.trim().toLowerCase().replace(/\s+/g, ' '); if(k && !NXF.names.includes(k) && NXF.names.length < 40) NXF.names.push(k); NXF.gname = '' },
   nxlast(){ const m = M[M.length-1]; if(m) NXF.names = [...m.a, ...m.b] },
@@ -1393,7 +1403,7 @@ Object.assign(ACTS, {
     if(!/^\d\d:\d\d$/.test(NXF.time)) { NXF.msg = 'Poné la hora.'; return }
     if(NXF.names.length === 1) { NXF.msg = 'Dejá la lista vacía (se confirma después) o elegí al menos 2 jugadores.'; return }
     const old = nxDoc(), same = old && old.d === NXF.d && [...old.names].sort().join() === [...NXF.names].sort().join();
-    const doc = {d:NXF.d, time:NXF.time, place:NXF.place.trim(), field:NXF.field.trim(), names:[...NXF.names], teams: same && old.teams ? old.teams : null};
+    const doc = {d:NXF.d, time:NXF.time, place:NXF.place.trim(), field:NXF.field.trim(), names:[...NXF.names], teams: same && old.teams ? old.teams : null}; const gsv = Object.fromEntries(NXF.names.filter(k => !IS_PLAYER.has(k)).map(k => [k, NXF.gs[k] ?? 6])); if(Object.keys(gsv).length) doc.gs = gsv;
     try{ await nxPut(doc); store.set('nxtime', doc.time); store.set('nxplace', doc.place); store.set('nxfield', doc.field); NXF.msg = old?.teams && !doc.teams ? 'Guardado ✓ (cambió la lista: hay que volver a publicar los equipos).' : 'Guardado ✓ Ya lo ven todos en Tabla.'; NXF.err = false }
     catch(e){ console.error(e); NXF.msg = 'No se pudo guardar. Revisá las reglas de Firebase.' }
   },
@@ -1649,7 +1659,7 @@ const VIEWS = {
   inicio(){ return `<div class="home"><h2>¿Qué querés ver?</h2><a href="#tabla"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><b>Tabla</b><span>• TOP ganadores y perdedores<br>• Votá a los que jugaron el último partido</span></a><a href="#jugador"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-5 8-5s6.5 1 8 5"/></svg><b>Jugadores</b><span>• Estadísticas individuales<br>• Comparate con otro cuando se enfrentan o juegan juntos</span></a><a href="#tiers"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg><b>Tiers</b><span>• Votá quiénes son los mejores jugadores y mirá el voto de los demás<br>• Mirá la tierlist oficial, basada en victorias recientes</span></a><a href="#equipos"><svg viewBox="0 0 24 24"><path d="M8 4 3 7l2 4 2-1v10h10V10l2 1 2-4-5-3c-1 2-7 2-8 0z"/></svg><b>Equipos</b><span>• Armá los equipos y pasalos por WhatsApp</span></a><a href="#cuenta"><svg viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6z"/><path d="m9 12 2 2 4-4"/></svg><b>Cuenta</b><span>• Iniciá sesión para votar y anotar tus goles y partidos</span><b class="badge" id="hbadge" hidden></b></a></div>` },
   tabla(){
     const s = S.tabla, ms = inRange(s.range), rows = ranking(ms, s.min, s.sort).map(x => { const pc = Math.round(100*x.w); return {...x, pc, t:tierOf(pc)} });
-    return `<section class="card dark"><h3>Último partido</h3>${scoreboard(LAST)}<button class="btn sm" data-act="match" data-v="${LAST.i}">Calificar jugadores</button></section>
+    return `<section class="card dark"><h3>Último partido</h3>${scoreboard(LAST)}<button class="btn sm${nxIdle() ? ' callout' : ''}" data-act="match" data-v="${LAST.i}">Calificar jugadores</button></section>
     ${nxBanner()}
     <h2>Quién gana más</h2>${rangeUI('tabla', `<div class="row between">${stepper('Mínimo de partidos', s.min)}<div class="chips"><button class="chip" data-act="sort" data-v="w" aria-pressed="${s.sort==='w'}">Por %</button><button class="chip" data-act="sort" data-v="pj" aria-pressed="${s.sort==='pj'}">Por partidos</button></div></div>`)}
     <section class="card">
@@ -1729,7 +1739,7 @@ const VIEWS = {
 };
 
 /* ---------- equipos ---------- */
-const scoreOf = p => TIER[p] ?? S.equipos.guests.find(g => g.n === p)?.s ?? (IS_PLAYER.has(p) ? 6 : 0);
+const scoreOf = p => TIER[p] ?? S.equipos.guests.find(g => g.n === p)?.s ?? nxDoc()?.gs?.[p] ?? (IS_PLAYER.has(p) ? 6 : 0);
 function pool(){
   const s = S.equipos, compact = !!s.teams && !s.edit;
   const all = [...s.guests.map(g => g.n), ...PLAYERS].sort((a,b) => a.localeCompare(b, 'es'));
@@ -1768,6 +1778,14 @@ function balance(list){
   return best.map(b => { const a = new Set(b.idx); return [list.filter((_,i) => a.has(i)), list.filter((_,i) => !a.has(i))] });
 }
 function canProp(t){ const x = nxDoc(); return !!(AUTH.user && AUTH.profile && nxActive(x) && !x.teams && sameSet([...t[0], ...t[1]], x.names)) }
+function propWhy(t){
+  const x = nxDoc(); if(!AUTH.user || !nxActive(x) || !t) return '';
+  if(!AUTH.profile) return 'Para proponer equipos elegí tu apodo en Cuenta.';
+  if(x.teams) return 'Los equipos de este partido ya están publicados: no se puede proponer.';
+  if(!x.names.length) return 'Todavía no hay jugadores confirmados para el próximo partido.';
+  if(!sameSet([...t[0], ...t[1]], x.names)) return `Para proponer, armá los equipos con los ${x.names.length} jugadores confirmados (Tabla → Próximo partido → «Armar los equipos con esta lista»).`;
+  return '';
+}
 function condUI(){
   const q = S.equipos, c = q.cond ||= {tog:[], sep:[], max:.25}, names = q.teams.flat().sort((a,b) => a.localeCompare(b, 'es'));
   const opts = i => names.map((n,j) => `<option value="${esc(n)}" ${j === i ? 'selected' : ''}>${cap(n)}</option>`).join('');
@@ -1796,7 +1814,7 @@ function teamsUI(){
   return `<section class="card" id="result"><div class="teams">${col(t[0],0,'Claro','claro')}${col(t[1],1,'Oscuro','oscuro')}</div>
     <p class="note">${diff === 0 ? 'Quedan exactamente iguales en puntos.' : `Diferencia de ${num(diff)} puntos.`}${t[0].length !== t[1].length ? ` Quedan ${t[0].length} contra ${t[1].length}.` : ''}${S.equipos.noalt ? ' No hay otra combinación así de pareja.' : ''}</p>
     ${condUI()}
-    <div class="row">${canProp(t) ? '<button class="btn" data-act="eqprop">Proponer equipo</button>' : ''}<button class="btn" data-act="alt">Otra combinación</button><button class="btn" data-act="share">Compartir</button><span class="note" id="copied" role="status"></span></div>${S.equipos.propmsg ? `<p class="note" role="status">${S.equipos.propmsg === 'ok' ? 'Propuesta enviada ✓ Mirá cómo viene la votación en Tabla → <a class="lnk" href="#proximo">Próximo partido</a>.' : esc(S.equipos.propmsg)}</p>` : ''}
+    <div class="row">${canProp(t) ? '<button class="btn propbtn" data-act="eqprop">Proponer equipo</button>' : ''}<button class="btn" data-act="alt">Otra combinación</button><button class="btn" data-act="share">Compartir</button><span class="note" id="copied" role="status"></span></div>${propWhy(t) ? `<p class="note">${esc(propWhy(t))}</p>` : ''}${S.equipos.propmsg ? `<p class="note" role="status">${S.equipos.propmsg === 'ok' ? 'Propuesta enviada ✓ Mirá cómo viene la votación en Tabla → <a class="lnk" href="#proximo">Próximo partido</a>.' : esc(S.equipos.propmsg)}</p>` : ''}
     <textarea id="copytext" hidden rows="8" style="width:100%" aria-label="Texto para copiar"></textarea></section>`;
 }
 
